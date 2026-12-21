@@ -17,12 +17,14 @@ impl Temp {
             .map_err(|e| format!("cannot locate current directory: {e}"))?
             .join(root);
         let path = root.join(format!(".ulang-{}-{nanos}", std::process::id()));
-        let mut builder = fs::DirBuilder::new();
+        let builder = fs::DirBuilder::new();
         #[cfg(unix)]
-        {
+        let builder = {
             use std::os::unix::fs::DirBuilderExt;
+            let mut builder = builder;
             builder.mode(0o700);
-        }
+            builder
+        };
         builder
             .create(&path)
             .map_err(|e| format!("cannot create build directory in {}: {e}", root.display()))?;
@@ -91,4 +93,22 @@ pub fn compile(
             _ => Err(format!("native program terminated unexpectedly ({status})")),
         }
     }
+}
+
+#[test]
+fn private_directory_cleanup() {
+    let temp = Temp::new(&env::temp_dir()).unwrap();
+    let path = temp.0.clone();
+    assert!(path.is_dir());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+    }
+    fs::write(path.join("staged file"), "test").unwrap();
+    drop(temp);
+    assert!(!path.exists());
 }
