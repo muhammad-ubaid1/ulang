@@ -12,7 +12,9 @@ instructions for remote writes. Do not publish packages or releases by default.
 - Keep checked IR as the boundary between the frontend and both engines.
   Preserve spans, evaluation order, checked operations and diagnostic codes.
   Keep the M2 short-circuit, scope, return-path and depth tests in both
-  profiles. Exercise new data types in both engines before marking rules verified.
+  profiles. Preserve M3 deep-copy, ordered update, UTF-8, bounds, layout
+  and snapshot tests. Check both engines against independent expectations
+  before marking rules verified.
   Use safe Rust, minimal dependencies, the committed lockfile, private temporary
   directories and argument arrays for tools.
 - Run cargo fmt --all, then sh verify.sh on Linux or python verify.py on

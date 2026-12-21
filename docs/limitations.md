@@ -1,8 +1,19 @@
 # Limits and portability
 
-- One file with a parameterless main and top-level functions. Parameters
-  and locals hold Int or Bool. Unit calls are statements. No strings,
-  collections, records, imports, input or packages. M3 starts with data.
+- One file with top-level functions and records. No imports, packages,
+  typed input, user generics, enums, pattern matching, Map or Set yet.
+  Only get and pop produce optional values. General Option, Result and
+  explicit fallible UTF-8 decoding are pending. Strings have scalar
+  iteration without normalization or grapheme segmentation.
+- Tuples have 2–12 positions. Types are limited to 24 levels and 512
+  nodes, with record names counted as leaves. By-value record layouts
+  and mutation paths have separate limits of 32. Runtime data may have
+  up to 96 levels including leaves. Deeper values trap with R006.
+- Copying and dropping a collection can take time proportional to the
+  whole nested value. Cleanup also uses stack space proportional to depth.
+  Both engines copy on reads and check aggregate depth. Repeated indexing
+  or pushing can therefore take quadratic time. Bytes uses Int-sized
+  elements in native code. Large collections can exhaust memory.
 - Main counts toward a limit of 64 active calls. Both engines check the
   limit before entering the next function. Tail calls count too. The
   interpreter and native runtime each request a 32 MiB worker stack,

@@ -85,3 +85,25 @@ depth limits, required traps and 36 rejection cases. Seed 20402 generates
 values come from Python's math.gcd and a separate divisibility check.
 A failing case includes its source or exact output difference. Compilation
 errors must leave the destination empty.
+
+## M3 checks
+
+After a release build, run `python3 tests/m3.py target/release/ulang` or
+append `--extended`. Use `cargo test --locked --test data` to run the short
+Rust checks for the six examples. The full runner exercises both compiler
+profiles. The M3 Python suite allows ten minutes per profile and 60 seconds
+per subprocess.
+
+The 14 groups compare exact stdout, stderr and exit codes from the interpreter
+and standalone unoptimized and optimized binaries. They include all six
+examples, Unicode escapes, embedded NUL, arbitrary bytes, snapshot iteration,
+empty ranges, nested writes, independent copies and nine trap cases. One
+regression shrinks the destination during a byte assignment. Both engines
+must report the invalid index before conversion of the invalid byte.
+The 38 negative programs must fail compilation with a located diagnostic
+and leave no executable.
+
+Seed 30303 generates 100 list insertions with random removals. Python lists
+supply the expected sequence of removed values and final contents. Extended
+mode runs ten batches of 100 insertions. Reproduce the inputs using the
+same seed and mode in `test_generated_lists`.

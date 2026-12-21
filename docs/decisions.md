@@ -33,3 +33,22 @@ locations after the existing location and code prefix.
 - Preserve the M1 diagnostics for invalid main, duplicate main and attempted
   let updates. Unit tests now reach the same statement assertions through
   the enclosing function. The supplied integration tests remain unchanged.
+
+## M3
+
+- Start with deep copies for assignments, reads, arguments, slices and
+  snapshots. This keeps mutation independent even with nested values. A
+  future copy-on-write optimization must preserve both aliasing and trap
+  order. Repeated reads can be expensive with the current representation.
+- Use one bracket syntax. A nonempty literal defaults to a list. An
+  expected type selects a fixed array or Bytes, or types an empty list.
+  Vectors keep array storage off the stack. Bytes uses checked Int elements
+  so the same indexing code can address writable byte positions.
+- Use named records and generated numeric field slots. Initialize in source
+  order even when the declaration order differs. Limit tuple arity to 12
+  for Rust's tuple equality implementations. Bound data depth to limit the
+  stack cost of recursive cloning, comparison and cleanup.
+- Iterate over Unicode scalars as one-scalar Strings. Byte counts and scalar
+  counts are separate. Keep arbitrary byte input in Bytes until a fallible
+  decoding API is available. Provide optional lookup and pop operations now,
+  leaving general tagged values and pattern matching for M4.

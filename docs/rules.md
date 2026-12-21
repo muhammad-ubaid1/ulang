@@ -1,4 +1,4 @@
-# M0 through M2 rule coverage
+# M0 through M3 rule coverage
 
 Sections refer to [the language reference](spec.md). Examples inside main
 omit the enclosing function. Test filenames without a prefix live in
@@ -35,4 +35,16 @@ rejection before execution.
 | CALL-04 | M2 | Functions | ordered calls in arguments | two side effects in the first argument | m2.py | Verified | Verified |
 | DEPTH-01 | M2 | Functions | main plus 63 frames | next call traps with R003 | m2.py | Verified | Verified |
 | ALGO-01 | M2 | Functions | factorial, GCD, prime test | zero remainder, squares, coprime arguments | control_flow.rs, m2.py | Verified | Verified |
-| DATA-01 | M3 | Planned | copy a list before an update | negative and past-end indices | pending | Planned | Planned |
+| DATA-01 | M3 | Practical data | `var b=a; b[0]=99` | original stays 10, immutable write | data.rs, m3.py | Verified | Verified |
+| TEXT-01 | M3 | Text and bytes | `"π".byte_len()` | NUL, combining marks, surrogate escape, String index | src/literal.rs, m3.py | Verified | Verified |
+| BYTE-01 | M3 | Text and bytes | `Bytes([0,255])` | invalid escape, -1, 256, invalidated destination | m3.py | Verified | Verified |
+| LIST-01 | M3 | Collections and iteration | `var a:List<Int>=[]` | missing type, mixed elements | src/front.rs, m3.py | Verified | Verified |
+| LIST-02 | M3 | Collections and iteration | insert, remove, push, clear | pop on empty, invalid push on immutable binding | m3.py | Verified | Verified |
+| ARRAY-01 | M3 | Collections and iteration | `let z:[Int;0]=[]` | wrong length, push on fixed array | src/front.rs, m3.py | Verified | Verified |
+| INDEX-01 | M3 | Collections and iteration | `b[0..2]`, `b.get(0)` | negative, reversed, past-end, empty | m3.py | Verified | Verified |
+| FOR-01 | M3 | Collections and iteration | `for i in -2..2 {print(i)}` | reversed and MAX ranges, mutation during loop | src/front.rs, m3.py | Verified | Verified |
+| FIELD-01 | M3 | Tuples and records | `r[0].tag.1=3` | invalid slot, missing or duplicate field, wrong type | src/front.rs, m3.py | Verified | Verified |
+| LAYOUT-01 | M3 | Tuples and records | `struct Tree{children:List<Tree>}` | direct and indirect by-value cycles, R006 | src/front.rs, m3.py | Verified | Verified |
+| ORDER-02 | M3 | Practical data | indexed assignment with calls | saved indices, invalidation before byte check | m3.py | Verified | Verified |
+| ALGO-02 | M3 | Practical data | search, matrix, stack, queue, graph | absent key, empty pop, wraparound, cycles | data.rs, m3.py | Verified | Verified |
+| RESULT-01 | M4 | Planned | checked division with Result | zero divisor and MIN / -1 | pending | Planned | Planned |

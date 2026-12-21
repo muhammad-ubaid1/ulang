@@ -12,8 +12,8 @@ and its generated programs forbid unsafe Rust.
    Pratt loop for expressions. Binding power plus one on the right makes
    equal-precedence arithmetic left-associative. A second comparison in the
    same group is rejected.
-3. `ast.rs` represents a program as a list of functions and an index of
-   main. Statements contain nested blocks and optional expression trees.
+3. `ast.rs` represents a program as record declarations, functions and an
+   index of main. Statements contain nested blocks and optional expression trees.
    Trees occupy vectors in left-to-right postorder. Children have smaller
    indices than their parent and the final node is the root. This avoids
    recursive destruction of long left spines.
@@ -31,9 +31,11 @@ and its generated programs forbid unsafe Rust.
    continue or return a value. It uses i128 arithmetic and narrows each
    result. MIN % -1 requires an explicit trap.
 6. `emitter.rs` emits safe Rust blocks with typed temporary bindings, generated
-   names and explicit checked operations. The only source text embedded is
-   the escaped filename. `runtime.rs` supplies the standalone output, overflow
-   and zero-divisor helpers, plus the depth guard. No interpreter is linked into the program.
+   names and explicit checked operations. Filenames and string data are
+   escaped as Rust literals. User identifiers become numeric slots.
+   `runtime.rs` supplies standalone output and checks for overflow,
+   zero divisors, bounds, byte range and nesting. No interpreter is linked
+   into the program.
 7. `native.rs` writes a fresh source file and invokes rustc with separate
    arguments, adding -O on request. Build stages in the destination directory
    and renames the completed executable. Run executes only the new binary in
@@ -58,3 +60,24 @@ operator. The interpreter can skip the right subtree and reuse the left
 result. The emitter opens a conditional Rust expression at the left child
 and closes it at the operator, keeping all right-side effects inside. A
 logical result can itself control another shortcut.
+
+## Data and iteration
+
+- `literal.rs` scans quoted tokens and decodes escapes to bytes. String
+  literals must decode as UTF-8. The parser collects record names before
+  reading field and function types so declarations can refer forward.
+- `typecheck.rs` propagates an expected type into bracket and tuple literals,
+  then computes expression types in evaluation order. `data.rs` validates
+  layouts, resolves field names to slots and checks collection methods.
+  Layout analysis stops at List and follows by-value array and tuple edges.
+- `values.rs` represents lists, arrays, bytes, tuples and records as sequences
+  of interpreter values. Typed nodes distinguish the operations allowed on
+  each sequence. `emit_data.rs` generates typed Rust vectors, boxed tuples
+  and boxed named structs. The checker fixes array lengths and rejects
+  operations that would resize them. Both engines use owned snapshots for
+  iteration and lazy signed ranges for integer loops.
+- A write such as `rows[f()].cells[g()] = h()` evaluates the destination
+  first and saves both index values. After the right side runs, the engines
+  walk the original root again using the saved indices. Bounds are checked
+  again because the right side can remove elements. A depth check on the
+  updated root also catches excessive nesting introduced through a field.

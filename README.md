@@ -1,10 +1,10 @@
 # ULang
 
 ULang is a statically typed programming language created by **Muhammad Ubaid**.
-The compiler supports typed functions, recursion, branches, loops, mutable
-and immutable locals, checked 64-bit arithmetic, booleans and printing. It
-can interpret a file or compile it into a standalone native program for the
-current host. The current milestone is M2.
+The M3 compiler supports typed functions, recursion, branches, loops, checked
+64-bit integers, booleans, UTF-8 strings, bytes, lists, fixed arrays, tuples
+and records. Use the interpreter to try a program or compile a standalone
+native executable for your host.
 
 Try [examples/hello.ulg](examples/hello.ulg).
 
@@ -130,6 +130,48 @@ Run `ulang run examples/algorithms.ulg` for recursive factorial, Euclid's GCD
 and prime checking. It prints `720`, `21`, `true` and `false` on separate lines.
 [The loop example](examples/loops.ulg) demonstrates break, continue and how
 to skip a division by zero.
+
+## Collections and records
+
+Run `ulang run examples/copy.ulg` to see how copies work.
+
+```rust
+fn main() {
+    let a = [10, 20, 30]
+    var b = a
+    b[0] = 99
+    print(a[0])
+    print(b[0])
+}
+```
+
+The output is `10` then `99`. The assignment changes only the copy.
+A nonempty list gets its element type from its contents. Give an empty list
+a type, as in `var scores: List<Int> = []`. Use `[Int; 3]` for a fixed array.
+
+```rust
+fn main() {
+    var names = ["Ada", "Lin"]
+    for name in names {
+        print(name)
+        names.push(name)
+    }
+    print(names.len())
+}
+```
+
+This prints `Ada`, `Lin` and `4` on separate lines. The loop visits a snapshot
+of the original two names. See [Practical data](docs/spec.md#practical-data)
+for indexing, optional lookups, slices and Unicode scalar iteration.
+
+| Example | What to look for | Output, one value per line |
+|---|---|---|
+| [Copy](examples/copy.ulg) | Independent indexed updates | 10, 99 |
+| [Binary search](examples/binary_search.ulg) | Found, absent and empty cases | 3, -1, -1 |
+| [Matrix multiplication](examples/matrix.ulg) | Nested fixed arrays and ranges | 58, 64, 139, 154 |
+| [Stack](examples/stack.ulg) | Push, pop and empty detection | 3, 2, 1, true |
+| [Circular queue](examples/circular_queue.ulg) | Record fields, wraparound and tuple returns | 1, 2, 3, 4, -1 |
+| [Graph traversal](examples/graph.ulg) | Breadth-first search using list indices | 0, 1, 2, 3, 4 |
 
 ## Development
 

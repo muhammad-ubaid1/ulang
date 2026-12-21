@@ -1,113 +1,128 @@
-# ULang 0.1.0 — M2
+# ULang 0.1.0 — M3
 
-Implementation revision `f8d5095` on `main`, based on `1d35ade`.
-The language now supports control flow and functions in the interpreter
-and the Rust native backend. See the [specification](docs/spec.md),
-[rule coverage](docs/rules.md) and [examples](examples/algorithms.ulg).
+Implementation revision [e2044a9](https://github.com/muhammad-ubaid1/ulang/commit/e2044a9a476b1bc31a21e5a049440b0b5fe831b6)
+on `main`, based on `2fb390f`. See the [language reference](docs/spec.md),
+[rule coverage](docs/rules.md) and [examples](README.md#collections-and-records).
 
 ## Delivered
 
-- Mutable var bindings, assignments, lexical blocks and immutable parameters.
-  Reject active shadowing and assignments to let or parameters.
-- If, else if, else, while, break, continue and short-circuit boolean operators.
-  Conditions require Bool. Skipped expressions are still checked.
-- Int and Bool parameters, Unit or scalar results, forward calls, direct
-  and mutual recursion, explicit returns and structural return-path analysis.
-  Unreachable statements are errors. R003 reports call depth at the call site.
-- The earlier check, interpret, build, run, version, optimized output and Rust
-  export paths remain available. The supplied acceptance tests, original
-  numeric oracle, Cargo project, lockfile and LANGUAGE_PLAN.md are unchanged.
+- UTF-8 String literals, escapes, concatenation, printing, exact equality,
+  scalar iteration and byte counts. Bytes accepts arbitrary octets and
+  checks the range of Int elements at runtime.
+- Homogeneous lists, fixed arrays, tuples, records, type annotations,
+  nested writes, structural equality and independent value copies. Reject
+  by-value record cycles. Recursive records can use List for indirection.
+- Half-open ranges, snapshot for loops, checked indexing, copy slices,
+  optional get and pop, push, insert, remove and clear. R004, R005 and R006
+  report invalid bounds, byte values and excessive nesting respectively.
+- Both engines now recheck a destination invalidated by right-side mutation
+  before checking the stored byte. A regression test pins that trap order.
+- Six programs demonstrate copying, binary search, matrix multiplication,
+  a stack, a circular queue and breadth-first graph traversal with indices.
+  M0–M2 commands, checked arithmetic, control flow and functions remain
+  available. The Cargo project, lockfile and original tests are unchanged.
 
-Modified the AST, token, lexer, parser, resolver, type checker, IR, frontend,
-interpreter, CLI, runtime and emitter modules under src/. Added
-examples/algorithms.ulg, examples/loops.ulg, tests/control_flow.rs and
-tests/m2.py. Updated verify.py, AGENTS.md, README.md, STATUS.md and docs/.
+Added `src/literal.rs`, `src/data.rs`, `src/values.rs` and `src/emit_data.rs`.
+Updated the AST, lexer, tokens, parser, resolver, checker, frontend,
+interpreter, emitter, runtime and module declarations under `src/`.
+Added `examples/{copy,binary_search,matrix,stack,circular_queue,graph}.ulg`,
+`tests/data.rs` and `tests/m3.py`. Updated `verify.py`, the grammar,
+specification, architecture, decisions, limitations, testing and rule
+documents, AGENTS.md, README.md and STATUS.md.
 
 ## Verification
 
-Cloud Linux x86_64, Debian 13, rustc and Cargo 1.100.1, GCC 14.2.0,
-GNU ld 2.44, Python 3.12.14. Formatting, Clippy with warnings denied and
-the locked release build passed.
+Cloud Linux x86_64 on Debian 13 with rustc and Cargo 1.100.1, GCC 14.2.0,
+GNU ld 2.44 and Python 3.12.14. The standard suite passed, including
+formatting, Clippy with warnings denied and the locked release build.
 
-[GitHub Actions run 50858840507](https://github.com/muhammad-ubaid1/ulang/actions/runs/50858840507)
-passed on ubuntu-latest and windows-latest at `f8d5095`. The job logs showed
-these results on each platform.
+[GitHub Actions run 50906576273](https://github.com/muhammad-ubaid1/ulang/actions/runs/50906576273)
+passed on ubuntu-latest and windows-latest at `e2044a9`. Both job logs
+showed the same standard counts as Cloud Linux.
 
-| Standard suite | Passed | Failed | Skipped |
+| Standard suite per platform | Passed | Failed | Skipped |
 |---|---:|---:|---:|
-| Debug Rust tests, unit / acceptance / original / control flow | 24 + 13 + 4 + 1 | 0 | 0 |
-| Release Rust tests, same breakdown | 24 + 13 + 4 + 1 | 0 | 0 |
-| M2 black-box groups, debug compiler | 13 | 0 | 0 |
-| M2 black-box groups, release compiler | 13 | 0 | 0 |
+| Debug Rust tests, unit / acceptance / original / control flow / data | 32 + 13 + 4 + 1 + 2 | 0 | 0 |
+| Release Rust tests, same breakdown | 32 + 13 + 4 + 1 + 2 | 0 | 0 |
+| M2 groups, debug / release compiler | 13 + 13 | 0 | 0 |
+| M3 groups, debug / release compiler | 14 + 14 | 0 | 0 |
 | Original independent oracle | 128 | 0 | 0 |
-| Generated arithmetic / equivalent spelling / boundary traps | 160 + 160 + 7 | 0 | 0 |
-| Mutated programs / bytes / parser fragments | 30 + 128 + 128 | 0 | 0 |
+| Arithmetic expressions / equivalent spellings / boundary traps | 160 + 160 + 7 | 0 | 0 |
+| Rejected mutations / byte inputs / parser fragments | 30 + 128 + 128 | 0 | 0 |
+| Standalone hello example | 1 | 0 | 0 |
 
-The M2 groups include 36 rejected programs and 64 generated GCD / prime
-input pairs. They compare the interpreter, native run and standalone
-unoptimized and optimized builds. Counts refer to cases or groups,
-without multiplying by the number of engines. All three README programs
-also produced their documented output in Cloud Linux via interpret and run.
+Counts describe cases or groups without multiplying by execution modes.
+Each M2 suite includes 36 rejections and 64 generated GCD / prime pairs.
+Each M3 suite includes the six examples, 38 rejected programs, nine traps
+and a generated batch of 100 insertions with random removals. Expected
+outputs are checked in the interpreter and standalone unoptimized and
+optimized programs. All five README snippets also passed interpret and run
+on Cloud Linux.
 
-Cloud Linux also passed both the standard and extended verification
-commands. The extended run had zero failures and zero skips. It covered
-1,600 arithmetic trees, 1,600 equivalent spellings, seven traps, 30
-mutations, 1,280 byte inputs and 1,280 expression fragments. Both debug
-and release compilers passed all 13 M2 groups with 640 GCD / prime pairs.
-Extended samples overlap the standard tests. Extended Windows coverage
-has not been observed.
+Cloud Linux also passed `sh verify.sh --extended` with zero failures and
+zero skips. The Rust suites, original oracle, seven boundary traps and
+standalone example had the same counts as above. The extended run covered
+1,600 arithmetic expressions and 1,600 equivalent variants, 30 mutations,
+1,280 byte inputs and 1,280 parser fragments. Each compiler passed all
+13 M2 groups with 640 GCD / prime pairs and all 14 M3 groups with 1,000
+insertions and random removals. Extended samples overlap the standard
+samples. Extended Windows coverage has not been observed.
 
 ## Reproduction
 
-Commands executed from the repository root include the following.
-The verification command runs the locked Cargo tests in both profiles,
-the numeric oracle, the generated programs, the M2 suite against both
-compiler builds and the standalone hello example.
+Commands executed from the repository root, directly or through the
+[verification runner](docs/testing.md), include the following.
 
 ```sh
 cargo fmt --all
 cargo fmt --all -- --check
+rustfmt --edition 2021 --check src/runtime.rs
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo test --workspace --release --locked
 cargo build --release --locked
 sh verify.sh
 sh verify.sh --extended
-cargo run --locked --bin ulang -- check examples/algorithms.ulg
-cargo run --locked --bin ulang -- interpret examples/algorithms.ulg
-cargo run --locked --bin ulang -- run examples/algorithms.ulg --release
-cargo run --locked --bin ulang -- build examples/algorithms.ulg -o target/algorithms --emit-rust target/algorithms.rs
-./target/algorithms
+cargo run --locked --bin ulang -- check examples/copy.ulg
+cargo run --locked --bin ulang -- interpret examples/copy.ulg
+cargo run --locked --bin ulang -- run examples/copy.ulg --release
+cargo run --locked --bin ulang -- build examples/copy.ulg -o target/copy --emit-rust target/copy.rs
+env -i ./target/copy
+file target/copy
+target/release/ulang run examples/matrix.ulg --release
 ```
 
 Check returned 0 without program output. Interpretation, optimized run and
-the standalone Linux x86-64 ELF each returned 0 with empty program stderr
-and this exact stdout including a final newline.
+the standalone Linux x86-64 ELF returned 0 and printed the exact required
+output with a final LF.
 
 ```text
-720
-21
-true
-false
+10
+99
 ```
 
-An offline installation from a clean Git archive used
-`cargo install --locked --offline --path . --root "$PWD/installed"`.
-The installed compiler built examples/loops.ulg with optimization.
-Its executable ran with an empty environment and printed `25\nfalse\n`.
-Additional Linux checks exercised 31 nested inner blocks and a recursive
-function with 3,700 additions. Both engines trapped with R003 at matching
-source positions.
+The optimized matrix program printed 58, 64, 139 and 154 on separate lines.
+An offline installation from a clean Git archive of `e2044a9` in a directory
+with spaces used the following commands. The compiler reported `ulang 0.1.0`.
+The executable printed 0, 1, 2, 3 and 4 on separate lines.
+
+```sh
+cargo install --locked --offline --path . --root "$PWD/installed"
+installed/bin/ulang --version
+installed/bin/ulang build examples/graph.ulg -o graph --release
+env -i ./graph
+```
 
 ## Limits and next task
 
-One file, scalar parameters and locals, 64 active calls including main,
-32 block levels and 96 active expression parser calls. The return checker
-is conservative. The execution engines use a worker thread and user programs
-can run indefinitely. See [limitations](docs/limitations.md) for details.
+Deep copies and depth checks can make repeated indexing quadratic. The
+compiler supports one file and a conservative return analysis. Programs
+can exhaust resources or loop indefinitely. Limits include 64 active calls,
+12 tuple fields and 96 levels of runtime data. See [limitations](docs/limitations.md).
 
-**M3 is next.** Specify homogeneous list literals, index checks and
-independent copies. Pin the plan's `var b = a` example to output
-`10\n99\n` in both engines before implementing indexed assignment.
-Strings, bytes, arrays, tuples, records, ranges, collection operations
-and the rest of M3–M6 remain pending.
+**M4 is next.** First specify and test the plan's `divide` example with
+`Result<Int, String>` and exhaustive matching, including zero and MIN / -1.
+Tagged enums, general Option and Result, fallible UTF-8 decoding, match,
+error propagation, generics, Map, Set and typed input remain pending.
+Modules, additional tooling and release validation follow in M5 and M6.
