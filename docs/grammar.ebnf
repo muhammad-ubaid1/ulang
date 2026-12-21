@@ -1,7 +1,17 @@
-program = "fn" "main" "(" ")" "{" { statement separator } [statement] "}" ;
-statement = "let" identifier "=" expression | "print" "(" expression ")" ;
-separator = ";" | newline ;
-expression = sum [ ("==" | "!=" | "<" | ">" | "<=" | ">=") sum ] ;
-sum = product { ("+" | "-") product } ;
-product = atom { ("*" | "/" | "%") atom } ;
-atom = "-" atom | integer | "true" | "false" | identifier | "(" expression ")" ;
+program    = lines "fn" lines "main" lines "(" lines ")" lines "{"
+             lines [ statement { separator statement } [ separator ] ] "}" lines EOF ;
+lines      = { newline } ;
+separator  = (";" | newline) lines ;
+statement  = "let" identifier "=" lines expression | "print" "(" expression ")" ;
+expression = sum [ ("==" | "!=" | "<" | ">" | "<=" | ">=") lines sum ] ;
+sum        = product { ("+" | "-") lines product } ;
+product    = atom { ("*" | "/" | "%") lines atom } ;
+atom       = "-" lines atom | integer | "true" | "false" | identifier | "(" expression ")" ;
+integer    = digit { [ "_" ] digit } ;
+identifier = (letter | "_") { letter | digit | "_" } ;
+letter     = "A" … "Z" | "a" … "z" ;
+digit      = "0" … "9" ;
+newline    = LF | CR LF ;
+(* Skip spaces, tabs and // comments through the next line end (exclusive).
+   Within parentheses skip all newlines too. Exclude reserved words from
+   identifier. An integer cannot be immediately followed by a letter or "_". *)

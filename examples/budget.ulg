@@ -1,0 +1,9 @@
+fn main() {
+    // All amounts are in cents.
+    let budget = 5_000
+    let tickets = 3
+    let cost = tickets * 1_250 + 200
+    print(cost)
+    print(cost <= budget)
+    print(budget - cost)
+}

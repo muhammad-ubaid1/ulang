@@ -1,0 +1,131 @@
+use crate::{
+    diagnostic::{Error, Result},
+    span::Span,
+    token::{Kind, Token},
+};
+
+fn word(text: &str) -> Kind {
+    match text {
+        "fn" => Kind::Fn,
+        "let" => Kind::Let,
+        "print" => Kind::Print,
+        "true" => Kind::True,
+        "false" => Kind::False,
+        "var" | "const" | "struct" | "enum" | "match" | "if" | "else" | "while" | "for" | "in"
+        | "break" | "continue" | "return" | "import" | "pub" => Kind::Reserved,
+        _ => Kind::Ident,
+    }
+}
+pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
+    let mut tokens = Vec::new();
+    let len = tail.len();
+    while let Some(c) = tail.chars().next() {
+        let start = len - tail.len();
+        let mut size = c.len_utf8();
+        let kind = match c {
+            '/' if tail.starts_with("//") => {
+                tail = &tail[tail.find('\n').unwrap_or(tail.len())..];
+                continue;
+            }
+            ' ' | '\t' => {
+                tail = &tail[1..];
+                continue;
+            }
+            '\r' if tail.starts_with("\r\n") => {
+                tail = &tail[1..];
+                continue;
+            }
+            '\n' => Kind::Newline,
+            'a'..='z' | 'A'..='Z' | '_' | '0'..='9' => {
+                size = tail
+                    .bytes()
+                    .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                    .count();
+                let text = &tail[..size];
+                if c.is_ascii_digit() {
+                    if text.ends_with('_')
+                        || text.contains("__")
+                        || text.bytes().any(|b| b.is_ascii_alphabetic())
+                    {
+                        return Err(Error::at(
+                            Span::new(start, start + size),
+                            "E104",
+                            "expected decimal digits with single underscores between digits",
+                        ));
+                    }
+                    Kind::Integer
+                } else {
+                    word(text)
+                }
+            }
+            '=' | '!' | '<' | '>' if tail.as_bytes().get(1) == Some(&b'=') => {
+                size = 2;
+                Kind::Operator
+            }
+            '+' | '-' | '*' | '/' | '%' | '<' | '>' => Kind::Operator,
+            '=' => Kind::Assign,
+            '(' => Kind::Open,
+            ')' => Kind::Close,
+            '{' => Kind::LeftBrace,
+            '}' => Kind::RightBrace,
+            ';' => Kind::Semicolon,
+            _ => Kind::Invalid,
+        };
+        let span = Span::new(start, start + size);
+        if tokens.len() >= 8191 {
+            return Err(Error::at(
+                span,
+                "E111",
+                "token limit exceeded (8192 including EOF)",
+            ));
+        }
+        tokens.push(Token {
+            kind,
+            text: &tail[..size],
+            span,
+        });
+        tail = &tail[size..];
+    }
+    tokens.push(Token {
+        kind: Kind::Eof,
+        text: "",
+        span: Span::new(len, len),
+    });
+    Ok(tokens)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tokens_and_offsets() {
+        let tokens = lex("a<=2//x\r\n").unwrap();
+        assert_eq!(
+            tokens
+                .iter()
+                .map(|t| (t.text, t.span.start))
+                .collect::<Vec<_>>(),
+            vec![("a", 0), ("<=", 1), ("2", 3), ("\n", 8), ("", 9)]
+        );
+        assert_eq!(tokens[1].span, Span::new(1, 3));
+        assert_eq!(tokens[1].kind, Kind::Operator);
+    }
+    #[test]
+    fn longest_match_and_reserved_words() {
+        use Kind::*;
+        let tokens = lex("let a_1=5_0!=1//π\nif true == false").unwrap();
+        assert_eq!(
+            tokens.iter().map(|t| t.kind).collect::<Vec<_>>(),
+            [
+                Let, Ident, Assign, Integer, Operator, Integer, Newline, Reserved, True, Operator,
+                False, Eof
+            ]
+        );
+    }
+    #[test]
+    fn malformed_numbers() {
+        for n in ["0a", "0x10", "1_", "2__3", "4_5z"] {
+            assert_eq!(lex(n).unwrap_err().span, Span::new(0, n.len()));
+        }
+    }
+}

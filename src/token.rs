@@ -1,0 +1,28 @@
+use crate::span::Span;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Fn,
+    Let,
+    Print,
+    True,
+    False,
+    Reserved,
+    Ident,
+    Integer,
+    Open,
+    Close,
+    LeftBrace,
+    RightBrace,
+    Assign,
+    Operator,
+    Semicolon,
+    Newline,
+    Eof,
+    Invalid,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Token<'s> {
+    pub kind: Kind,
+    pub text: &'s str,
+    pub span: Span,
+}

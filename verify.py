@@ -1,0 +1,50 @@
+"""Cross-platform M0/M1 verification. No network or third-party Python packages."""
+from pathlib import Path
+import os
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+SUFFIX = ".exe" if os.name == "nt" else ""
+TOOL = ROOT / "target" / "release" / ("ulang" + SUFFIX)
+
+
+def run(*args, timeout=300):
+    print("+", *args, flush=True)
+    result = subprocess.run(args, cwd=ROOT, timeout=timeout, stdout=subprocess.PIPE)
+    sys.stdout.buffer.write(result.stdout)
+    sys.stdout.flush()
+    result.check_returncode()
+    return result.stdout
+
+
+def tests(*flags):
+    output = run("cargo", "test", "--workspace", *flags, "--locked")
+    counts = re.findall(rb"test result: ok\. (\d+) passed; 0 failed; (\d+) ignored", output)
+    if len(counts) < 3 or any(int(passed) == 0 or int(ignored) for passed, ignored in counts):
+        raise SystemExit("expected unit, acceptance and compiler suites with no ignored tests")
+
+
+def main():
+    if not __debug__ or os.environ.get("PYTHONOPTIMIZE"):
+        raise SystemExit("enable Python assertions to run the original oracle")
+    os.environ["CARGO_TARGET_DIR"] = str(ROOT / "target")
+    run("cargo", "fmt", "--all", "--", "--check")
+    run("rustfmt", "--edition", "2021", "--check", "src/runtime.rs")
+    run("cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings")
+    tests()
+    tests("--release")
+    run("cargo", "build", "--release", "--locked")
+    report = run(sys.executable, "tests/oracle.py", TOOL)
+    if b"128 expressions passed" not in report:
+        raise SystemExit("missing oracle results")
+    run(sys.executable, "tests/properties.py", TOOL, *sys.argv[1:], timeout=600)
+    hello = ROOT / "target" / ("hello" + SUFFIX)
+    run(TOOL, "build", "examples/hello.ulg", "-o", hello)
+    if run(hello, timeout=15) != b"14\ntrue\n":
+        raise SystemExit("unexpected output from standalone example")
+
+
+if __name__ == "__main__":
+    main()

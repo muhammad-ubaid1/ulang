@@ -1,0 +1,8 @@
+fn main() {
+    let seconds = 3_725
+    let per_minute = 60
+    let per_hour = per_minute * 60
+    print(seconds / per_hour)
+    print((seconds % per_hour) / per_minute)
+    print(seconds % per_minute)
+}
