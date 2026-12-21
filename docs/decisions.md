@@ -14,3 +14,22 @@ The former parser's internal precedence and token tests now check tree
 edges and token spans directly. The external compiler suite and original
 Python oracle remain unchanged. New diagnostics add highlights and related
 locations after the existing location and code prefix.
+
+## M2
+
+- Collect function signatures before checking bodies to support forward calls
+  and mutual recursion. Function calls and local reads use separate namespaces.
+  Local IDs remain unique across sibling blocks, at a small cost in frame size.
+- Keep statement trees and summarize reachable exits structurally. This avoids
+  a full control-flow graph but rejects some functions whose return depends on
+  a proven constant condition. An unconditional loop without a reachable
+  break cannot fall through.
+- Use guarded right subtrees for logical operators. Eager evaluation would
+  make `false && (1 / 0 == 0)` trap. The guard adds one optional index to
+  each typed node and allows the existing iterative expression traversal.
+- Count main as the first of 64 active calls. A depth check before each call
+  and a 32 MiB worker stack trade a thread allocation for a predictable trap
+  across common x64 host stacks. No tail-call elimination is guaranteed.
+- Preserve the M1 diagnostics for invalid main, duplicate main and attempted
+  let updates. Unit tests now reach the same statement assertions through
+  the enclosing function. The supplied integration tests remain unchanged.

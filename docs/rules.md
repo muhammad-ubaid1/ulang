@@ -1,4 +1,4 @@
-# M0 and M1 rule coverage
+# M0 through M2 rule coverage
 
 Sections refer to [the language reference](spec.md). Examples inside main
 omit the enclosing function. Test filenames without a prefix live in
@@ -23,4 +23,16 @@ rejection before execution.
 | DIAG-01 | M0 | Diagnostics and tools | source excerpt | E203 related declaration, E202 operand | acceptance.rs | Verified | Verified |
 | CLI-01 | M0 | Diagnostics and tools | `check`, `--version` | missing arguments, unavailable backend | compiler.rs, acceptance.rs | Verified | Verified |
 | EXEC-01 | M1 | Diagnostics and tools | hello.ulg | paths with spaces, stale outputs, no compiler on PATH | acceptance.rs, compiler.rs | Verified | Verified |
-| FLOW-01 | M2 | Planned | short-circuit conjunction | skip division by zero | pending | Planned | Planned |
+| VAR-01 | M2 | Programs | `var n=1;n=n+1` | immutable update, changing type | m2.py | Verified | Verified |
+| SCOPE-01 | M2 | Programs | reuse a name in sibling blocks | active shadowing, out-of-scope read | src/front.rs, m2.py | Verified | Verified |
+| FLOW-01 | M2 | Expressions | `false && (1/0==0)` | required RHS traps, skipped side effects | src/front.rs, m2.py | Verified | Verified |
+| FLOW-02 | M2 | Control flow | if / else if across newlines | Int condition, detached else | m2.py | Verified | Verified |
+| FLOW-03 | M2 | Control flow | nested loops and nearest break | break or continue outside loop | control_flow.rs, m2.py | Verified | Verified |
+| FLOW-04 | M2 | Functions | early return, both arms return | missing return, unreachable code | src/front.rs, m2.py | Verified | Verified |
+| CALL-01 | M2 | Functions | forward calls, mutual recursion | arity, duplicate and unknown function | src/front.rs, m2.py | Verified | Verified |
+| CALL-02 | M2 | Functions | typed parameters and scalar copies | parameter update, wrong argument type | m2.py | Verified | Verified |
+| CALL-03 | M2 | Functions | standalone Unit call, bare return | Unit in a value position, return newline | m2.py | Verified | Verified |
+| CALL-04 | M2 | Functions | ordered calls in arguments | two side effects in the first argument | m2.py | Verified | Verified |
+| DEPTH-01 | M2 | Functions | main plus 63 frames | next call traps with R003 | m2.py | Verified | Verified |
+| ALGO-01 | M2 | Functions | factorial, GCD, prime test | zero remainder, squares, coprime arguments | control_flow.rs, m2.py | Verified | Verified |
+| DATA-01 | M3 | Planned | copy a list before an update | negative and past-end indices | pending | Planned | Planned |

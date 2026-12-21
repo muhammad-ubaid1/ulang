@@ -68,3 +68,20 @@ nightly. A configured job alone supplies no platform evidence. Consult
 [STATUS.md](../STATUS.md) for observed results. Both engines use the same
 frontend, so differential agreement alone cannot establish correct parsing.
 Use the [rule table](rules.md) to find independent examples and boundaries.
+
+## M2 checks
+
+`tests/control_flow.rs` executes both example files via interpret and run.
+The verification command also runs `tests/m2.py` with each compiler profile.
+The suite compares exact stdout, stderr and exit statuses for interpretation,
+native run and direct execution of debug and optimized binaries. Every
+subprocess has a 45-second timeout. Reproduce just this suite with
+`python3 tests/m2.py target/release/ulang` after a release build.
+
+The suite exercises lexical blocks, nested loops, early returns, copies,
+branching, mutual recursion, left-to-right evaluation, short-circuiting,
+depth limits, required traps and 36 rejection cases. Seed 20402 generates
+64 input pairs for GCD and primality, or 640 with `--extended`. Expected
+values come from Python's math.gcd and a separate divisibility check.
+A failing case includes its source or exact output difference. Compilation
+errors must leave the destination empty.

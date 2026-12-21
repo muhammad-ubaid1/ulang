@@ -1,9 +1,10 @@
 # ULang
 
 ULang is a statically typed programming language created by **Muhammad Ubaid**.
-The M0/M1 compiler supports one `main` function, immutable variables, checked
-64-bit arithmetic, comparisons, booleans and printing. It can interpret a
-file or compile it into a standalone native program for the current host.
+The compiler supports typed functions, recursion, branches, loops, mutable
+and immutable locals, checked 64-bit arithmetic, booleans and printing. It
+can interpret a file or compile it into a standalone native program for the
+current host. The current milestone is M2.
 
 Try [examples/hello.ulg](examples/hello.ulg).
 
@@ -99,6 +100,36 @@ The output is `2` followed by `5`. Try changing `125` to `true` and running
 `ulang check time.ulg` to see a type error. Replacing the divisor with zero
 passes checking and traps when executed. Use the [language reference](docs/spec.md)
 for precedence, numeric boundaries and exit codes.
+
+## Functions and loops
+
+Use `var` for a value that changes and `let` for one that stays fixed.
+The compiler infers local types. Write parameter and result types explicitly.
+
+```rust
+fn main() {
+    print(sum_to(5))
+}
+
+fn sum_to(n: Int) -> Int {
+    var i = 1
+    var total = 0
+    while i <= n {
+        total = total + i
+        i = i + 1
+    }
+    return total
+}
+```
+
+This prints `15`. Functions can call later declarations. Conditions require
+Bool, and `&&` and `||` skip the right operand when the left decides the result.
+A program can have 64 active calls including main.
+
+Run `ulang run examples/algorithms.ulg` for recursive factorial, Euclid's GCD
+and prime checking. It prints `720`, `21`, `true` and `false` on separate lines.
+[The loop example](examples/loops.ulg) demonstrates break, continue and how
+to skip a division by zero.
 
 ## Development
 
