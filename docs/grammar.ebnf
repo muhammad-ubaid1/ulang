@@ -1,0 +1,7 @@
+program = "fn" "main" "(" ")" "{" { statement separator } [statement] "}" ;
+statement = "let" identifier "=" expression | "print" "(" expression ")" ;
+separator = ";" | newline ;
+expression = sum [ ("==" | "!=" | "<" | ">" | "<=" | ">=") sum ] ;
+sum = product { ("+" | "-") product } ;
+product = atom { ("*" | "/" | "%") atom } ;
+atom = "-" atom | integer | "true" | "false" | identifier | "(" expression ")" ;

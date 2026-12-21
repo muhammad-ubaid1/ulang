@@ -1,0 +1,2 @@
+# Architecture
+The parser in src/front.rs combines Pratt parsing, variable resolution and type checking into one pass over tokens. The resulting linear instruction list preserves evaluation order. This compact first version has no separate AST. Split the stages before adding functions. The interpreter uses widened arithmetic with range checks. The native backend uses checked Rust operations and invokes rustc with argument arrays.

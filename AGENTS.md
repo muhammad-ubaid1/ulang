@@ -1,0 +1,1 @@
+Read LANGUAGE_PLAN.md, STATUS.md and docs/spec.md first. Preserve unrelated work. Run sh verify.sh on Linux after changes and keep tests independent of implementation details. Record skipped checks honestly. Keep the project name ULang, CLI ulang and extension .ulg. Follow current user instructions for remote writes.
