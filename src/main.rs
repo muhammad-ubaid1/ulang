@@ -119,12 +119,14 @@ fn native(ir: &Ir, out: Option<&Path>, release: bool) -> Result<i32, String> {
             .unwrap_or_default()
             .as_nanos()
     ));
-    let mut builder = fs::DirBuilder::new();
+    let builder = fs::DirBuilder::new();
     #[cfg(unix)]
-    {
+    let builder = {
+        let mut builder = builder;
         use std::os::unix::fs::DirBuilderExt;
         builder.mode(0o700);
-    }
+        builder
+    };
     builder.create(&dir).map_err(|e| e.to_string())?;
     let tmp = Temp(dir);
     let src = tmp.0.join("program.rs");
