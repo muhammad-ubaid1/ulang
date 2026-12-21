@@ -1,0 +1,12 @@
+fn main() {
+    var n = 0
+    var total = 0
+    while true {
+        n = n + 1
+        if n > 10 { break }
+        if n % 2 == 0 { continue }
+        total = total + n
+    }
+    print(total)
+    print(false && (1 / 0 == 0))
+}

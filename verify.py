@@ -1,4 +1,4 @@
-"""Cross-platform M0/M1 verification. No network or third-party Python packages."""
+"""Cross-platform M0–M2 verification. No network or third-party Python packages."""
 from pathlib import Path
 import os
 import re
@@ -22,8 +22,8 @@ def run(*args, timeout=300):
 def tests(*flags):
     output = run("cargo", "test", "--workspace", *flags, "--locked")
     counts = re.findall(rb"test result: ok\. (\d+) passed; 0 failed; (\d+) ignored", output)
-    if len(counts) < 3 or any(int(passed) == 0 or int(ignored) for passed, ignored in counts):
-        raise SystemExit("expected unit, acceptance and compiler suites with no ignored tests")
+    if len(counts) < 4 or any(int(passed) == 0 or int(ignored) for passed, ignored in counts):
+        raise SystemExit("expected unit, acceptance, compiler and control flow suites with no ignored tests")
 
 
 def main():
@@ -40,6 +40,9 @@ def main():
     if b"128 expressions passed" not in report:
         raise SystemExit("missing oracle results")
     run(sys.executable, "tests/properties.py", TOOL, *sys.argv[1:], timeout=600)
+    for profile in ("debug", "release"):
+        compiler = ROOT / "target" / profile / ("ulang" + SUFFIX)
+        run(sys.executable, "tests/m2.py", compiler, *sys.argv[1:], timeout=300)
     hello = ROOT / "target" / ("hello" + SUFFIX)
     run(TOOL, "build", "examples/hello.ulg", "-o", hello)
     if run(hello, timeout=15) != b"14\ntrue\n":

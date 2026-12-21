@@ -2,7 +2,6 @@ use crate::{emitter, front, interpreter, native, source::Source};
 use std::{
     env,
     ffi::OsString,
-    io,
     path::{Path, PathBuf},
 };
 
@@ -97,7 +96,7 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
     let program = front::check(&source.text).map_err(|e| (1, e.render(&source)))?;
     match mode {
         "check" => Ok(0),
-        "interpret" => interpreter::interpret(&program, &source, io::stdout().lock()).map(|()| 0),
+        "interpret" => interpreter::interpret(&program, &source).map(|()| 0),
         _ => native::compile(
             &emitter::emit(&program, &source),
             out.as_deref(),

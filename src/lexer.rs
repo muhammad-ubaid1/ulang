@@ -62,7 +62,21 @@ pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
                 size = 2;
                 Kind::Operator
             }
-            '+' | '-' | '*' | '/' | '%' | '<' | '>' => Kind::Operator,
+            '-' if tail.starts_with("->") => {
+                size = 2;
+                Kind::Arrow
+            }
+            '&' if tail.starts_with("&&") => {
+                size = 2;
+                Kind::Operator
+            }
+            '|' if tail.starts_with("||") => {
+                size = 2;
+                Kind::Operator
+            }
+            ',' => Kind::Comma,
+            ':' => Kind::Colon,
+            '!' | '+' | '-' | '*' | '/' | '%' | '<' | '>' => Kind::Operator,
             '=' => Kind::Assign,
             '(' => Kind::Open,
             ')' => Kind::Close,
@@ -127,5 +141,22 @@ mod tests {
         for n in ["0a", "0x10", "1_", "2__3", "4_5z"] {
             assert_eq!(lex(n).unwrap_err().span, Span::new(0, n.len()));
         }
+    }
+}
+
+#[test]
+fn function_and_logic_tokens() {
+    use Kind::*;
+    let tokens = lex("x:Int->Bool,!a!=b&&c||d").unwrap();
+    assert_eq!(
+        tokens.iter().map(|t| t.kind).collect::<Vec<_>>(),
+        [
+            Ident, Colon, Ident, Arrow, Ident, Comma, Operator, Ident, Operator, Ident, Operator,
+            Ident, Operator, Ident, Eof
+        ]
+    );
+    for (index, text, offset) in [(3, "->", 5), (8, "!=", 14), (10, "&&", 17), (12, "||", 20)] {
+        assert_eq!(tokens[index].text, text);
+        assert_eq!(tokens[index].span, Span::new(offset, offset + 2));
     }
 }

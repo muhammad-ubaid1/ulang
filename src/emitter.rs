@@ -1,53 +1,135 @@
 use crate::{
     ast::{Action, Binary, Expr},
-    ir::{Program, Type},
+    ir::{Program, Statement, Type, TypedNode, CALL_LIMIT},
     source::Source,
     span::Position,
 };
 use std::fmt::Write;
 
+fn rust_type(ty: Type) -> &'static str {
+    match ty {
+        Type::Int => "i64",
+        Type::Bool => "bool",
+        Type::Unit => "()",
+    }
+}
 pub fn emit(program: &Program, source: &Source) -> String {
     let mut rust = String::from(include_str!("runtime.rs"));
-    // Only the escaped filename and parsed values cross the source boundary.
-    writeln!(rust, "const FILE: &str = {:?};\nfn main() {{", source.name).unwrap();
-    for statement in program {
-        writeln!(rust, "    // ULang byte {}", statement.span.start).unwrap();
-        match statement.action {
-            Action::Let { name, .. } => writeln!(rust, "    let local{} = {{", name.0),
-            Action::Print => writeln!(rust, "    {{"),
+    writeln!(rust, "const FILE: &str = {:?};", source.name).unwrap();
+    writeln!(rust, "const CALL_LIMIT: usize = {CALL_LIMIT};").unwrap();
+    writeln!(rust, "fn main() {{ start(|| f{}(1)); }}", program.main).unwrap();
+    for f in &program.functions {
+        write!(rust, "fn f{}(depth: usize", f.name.0).unwrap();
+        for p in &f.params {
+            write!(rust, ", local{}: {}", p.name.0, rust_type(p.ty)).unwrap();
         }
-        .unwrap();
-        for (i, node) in statement.tree.iter().enumerate() {
-            let Position { line, column } = source.position(node.span.start);
+        writeln!(rust, ") -> {} {{", rust_type(f.result)).unwrap();
+        block(&mut rust, source, &f.body);
+        rust.push_str("}\n");
+    }
+    rust
+}
+fn block(rust: &mut String, source: &Source, body: &[Statement]) {
+    for stmt in body {
+        writeln!(rust, "// ULang byte {}", stmt.span.start).unwrap();
+        match &stmt.action {
+            Action::Bind { name, mutable, .. } => {
+                let modifier = if *mutable { "mut " } else { "" };
+                write!(rust, "let {modifier}local{} = ", name.0).unwrap();
+                expression(rust, source, &stmt.tree);
+                rust.push_str(";\n");
+            }
+            Action::Assign(name) => {
+                write!(rust, "local{} = ", name.0).unwrap();
+                expression(rust, source, &stmt.tree);
+                rust.push_str(";\n");
+            }
+            Action::Block(inner) => {
+                rust.push_str("{\n");
+                block(rust, source, inner);
+                rust.push_str("}\n");
+            }
+            Action::If(yes, no) => {
+                rust.push_str("if ");
+                expression(rust, source, &stmt.tree);
+                rust.push_str(" {\n");
+                block(rust, source, yes);
+                rust.push_str("} else {\n");
+                block(rust, source, no);
+                rust.push_str("}\n");
+            }
+            Action::While(inner) => {
+                if matches!(stmt.tree.last().unwrap().expr, Expr::Bool(true)) {
+                    rust.push_str("loop");
+                } else {
+                    rust.push_str("while ");
+                    expression(rust, source, &stmt.tree);
+                }
+                rust.push_str(" {\n");
+                block(rust, source, inner);
+                rust.push_str("}\n");
+            }
+            Action::Print => {
+                rust.push_str("print_value(");
+                expression(rust, source, &stmt.tree);
+                rust.push_str(");\n");
+            }
+            Action::Break => rust.push_str("break;\n"),
+            Action::Continue => rust.push_str("continue;\n"),
+            Action::Return | Action::Call => {
+                if matches!(stmt.action, Action::Return) {
+                    rust.push_str("return ");
+                }
+                if !stmt.tree.is_empty() {
+                    expression(rust, source, &stmt.tree);
+                }
+                rust.push_str(";\n");
+            }
+        }
+    }
+}
+fn expression(rust: &mut String, source: &Source, tree: &[TypedNode]) {
+    rust.push_str("{\n");
+    for (i, node) in tree.iter().enumerate() {
+        let Position { line, column } = source.position(node.span.start);
+        // A logical operator closes the conditional RHS started at its left child.
+        if let Expr::Bin(Binary::And | Binary::Or, _, b) = node.expr {
+            writeln!(rust, "v{b} }};").unwrap();
+        } else {
             let expr = match node.expr {
                 Expr::Int(n) => format!("{n}i64"),
                 Expr::Bool(b) => b.to_string(),
                 Expr::Read(id) => format!("local{}", id.0),
                 Expr::Neg(a) => format!("checked(v{a}.checked_neg(), {line}, {column})"),
+                Expr::Not(a) => format!("!v{a}"),
                 Expr::Bin(op, a, b) => binary(op, a, b, line, column),
+                Expr::Call(id, ref args) => {
+                    // Argument trees have already emitted ordered temporaries.
+                    let mut call = format!("f{}(enter(depth, {line}, {column})", id.0);
+                    for arg in args {
+                        write!(call, ", v{arg}").unwrap();
+                    }
+                    call.push(')');
+                    call
+                }
             };
-            let ty = match node.ty {
-                Type::Int => "i64",
-                Type::Bool => "bool",
+            writeln!(rust, "let v{i}: {} = {expr};", rust_type(node.ty)).unwrap();
+        }
+        if let Some(end) = node.shortcut {
+            let op = if matches!(tree[end].expr, Expr::Bin(Binary::And, _, _)) {
+                "&&"
+            } else {
+                "||"
             };
-            writeln!(rust, "        let v{i}: {ty} = {expr};").unwrap();
+            writeln!(rust, "let v{end}: bool = v{i} {op} {{").unwrap();
         }
-        let root = statement.tree.len() - 1;
-        match statement.action {
-            Action::Let { name, .. } => {
-                writeln!(rust, "        v{root}\n    }}; // local{}", name.0)
-            }
-            Action::Print => writeln!(rust, "        print_value(v{root});\n    }}"),
-        }
-        .unwrap();
     }
-    rust += "    flush();\n}\n";
-    rust
+    write!(rust, "v{} }}", tree.len() - 1).unwrap();
 }
-
 fn binary(op: Binary, a: usize, b: usize, line: usize, column: usize) -> String {
     use Binary::*;
     let method = match op {
+        And | Or => unreachable!("short-circuit block"),
         Add => "add",
         Sub => "sub",
         Mul => "mul",

@@ -1,12 +1,25 @@
-program    = lines "fn" lines "main" lines "(" lines ")" lines "{"
-             lines [ statement { separator statement } [ separator ] ] "}" lines EOF ;
+program    = lines function { lines function } lines EOF ;
+function   = "fn" lines identifier lines "(" [ parameter { "," parameter } ] ")"
+             lines [ "->" lines type lines ] block ;
+parameter  = identifier ":" scalar ;
+type       = scalar | "Unit" ;
+scalar     = "Int" | "Bool" ;
+block      = "{" lines [ statement { separator statement } [ separator ] ] "}" ;
 lines      = { newline } ;
 separator  = (";" | newline) lines ;
-statement  = "let" identifier "=" lines expression | "print" "(" expression ")" ;
-expression = sum [ ("==" | "!=" | "<" | ">" | "<=" | ">=") lines sum ] ;
+statement  = ("let" | "var") identifier "=" lines expression
+           | identifier "=" lines expression | "print" "(" expression ")" | call
+           | block | branch | "while" lines expression lines block
+           | "break" | "continue" | "return" [ expression ] ;
+branch     = "if" lines expression lines block [ lines "else" lines (block | branch) ] ;
+call       = identifier "(" [ expression { "," expression } ] ")" ;
+expression = and { "||" lines and } ;
+and        = comparison { "&&" lines comparison } ;
+comparison = sum [ ("==" | "!=" | "<" | ">" | "<=" | ">=") lines sum ] ;
 sum        = product { ("+" | "-") lines product } ;
 product    = atom { ("*" | "/" | "%") lines atom } ;
-atom       = "-" lines atom | integer | "true" | "false" | identifier | "(" expression ")" ;
+atom       = ("-" | "!") lines atom | integer | "true" | "false"
+           | identifier | call | "(" expression ")" ;
 integer    = digit { [ "_" ] digit } ;
 identifier = (letter | "_") { letter | digit | "_" } ;
 letter     = "A" … "Z" | "a" … "z" ;
@@ -14,4 +27,5 @@ digit      = "0" … "9" ;
 newline    = LF | CR LF ;
 (* Skip spaces, tabs and // comments through the next line end (exclusive).
    Within parentheses skip all newlines too. Exclude reserved words from
-   identifier. An integer cannot be immediately followed by a letter or "_". *)
+   identifier. An integer cannot be immediately followed by a letter or "_".
+   A newline immediately following return always ends the statement. *)

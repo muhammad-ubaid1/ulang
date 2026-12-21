@@ -1,24 +1,18 @@
 use crate::{
-    ast::{Action, Expr},
-    resolver::Local,
+    ast::{self, Expr, Id},
+    resolver::Symbol,
     span::Span,
 };
+pub use ast::Type;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Type {
-    Int,
-    Bool,
-}
+pub const CALL_LIMIT: usize = 64;
 #[derive(Debug)]
 pub struct TypedNode {
-    pub expr: Expr<Local>,
+    pub expr: Expr<Symbol>,
     pub ty: Type,
     pub span: Span,
+    /// On the left child of && or ||, points past the optional right subtree to the operator.
+    pub shortcut: Option<Id>,
 }
-#[derive(Debug)]
-pub struct Statement {
-    pub action: Action<Local>,
-    pub tree: Vec<TypedNode>,
-    pub span: Span,
-}
-pub type Program = Vec<Statement>;
+pub type Program = ast::Program<Symbol, TypedNode>;
+pub type Statement = ast::Statement<Symbol, TypedNode>;

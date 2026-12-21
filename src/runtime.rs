@@ -39,3 +39,29 @@ fn divisor(value: i64, line: usize, column: usize) -> i64 {
     }
     value
 }
+
+fn enter(depth: usize, line: usize, column: usize) -> usize {
+    if depth >= CALL_LIMIT {
+        trap(line, column, "R003 call depth limit exceeded");
+    }
+    depth + 1
+}
+
+fn start(entry: fn()) {
+    let task = std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(entry);
+    match task {
+        Ok(handle) => {
+            if handle.join().is_err() {
+                eprintln!("native program thread failed");
+                std::process::exit(4);
+            }
+        }
+        Err(error) => {
+            eprintln!("cannot start native program: {error}");
+            std::process::exit(4);
+        }
+    }
+    flush();
+}

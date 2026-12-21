@@ -1,6 +1,6 @@
 use crate::{
     ast::{Action, Binary, Expr},
-    ir::Program,
+    ir::{Program, Statement, TypedNode, CALL_LIMIT},
     source::Source,
     span::Span,
 };
@@ -8,6 +8,7 @@ use std::io::Write;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Value {
+    Unit,
     Int(i64),
     Bool(bool),
 }
@@ -15,7 +16,7 @@ impl Value {
     fn int(self) -> i128 {
         match self {
             Value::Int(n) => i128::from(n),
-            Value::Bool(_) => unreachable!("type checked Int"),
+            _ => unreachable!("type checked Int"),
         }
     }
 }
@@ -23,6 +24,7 @@ impl Value {
 enum Trap {
     Overflow,
     Zero,
+    Depth,
 }
 fn narrow(n: i128) -> Result<Value, Trap> {
     i64::try_from(n).map(Value::Int).map_err(|_| Trap::Overflow)
@@ -49,55 +51,171 @@ fn binary(op: Binary, left: Value, right: Value) -> Result<Value, Trap> {
         Le => Ok(Value::Bool(x <= y)),
         Gt => Ok(Value::Bool(x > y)),
         Ge => Ok(Value::Bool(x >= y)),
-        Eq | Ne => unreachable!(),
+        Eq | Ne | And | Or => unreachable!(),
     }
 }
 fn trap_message(source: &Source, span: Span, trap: Trap) -> String {
     let reason = match trap {
         Trap::Overflow => "R001 overflow",
         Trap::Zero => "R002 zero divisor",
+        Trap::Depth => "R003 call depth limit exceeded",
     };
     format!("{} {reason}", source.location(span.start))
 }
-pub fn interpret(
-    program: &Program,
-    source: &Source,
-    mut output: impl Write,
-) -> Result<(), (i32, String)> {
-    let mut locals: Vec<Value> = vec![];
-    let mut values: Vec<Value> = vec![];
-    let host = |err: std::io::Error| (4, format!("cannot write stdout: {err}"));
-    for statement in program {
-        values.clear();
-        for node in &statement.tree {
-            let value = match node.expr {
+type Execution<T> = Result<T, (i32, String)>;
+
+fn host(err: std::io::Error) -> (i32, String) {
+    (4, format!("cannot write stdout: {err}"))
+}
+
+enum Control {
+    Next,
+    Break,
+    Continue,
+    Return(Value),
+}
+
+struct Interpreter<'a, W> {
+    program: &'a Program,
+    source: &'a Source,
+    output: W,
+}
+impl<W: Write> Interpreter<'_, W> {
+    fn call(&mut self, id: usize, mut locals: Vec<Value>, depth: usize) -> Execution<Value> {
+        let body = &self.program.functions[id].body;
+        match self.block(body, &mut locals, depth)? {
+            Control::Return(value) => Ok(value),
+            Control::Next => Ok(Value::Unit),
+            _ => unreachable!("loop controls cannot escape a function"),
+        }
+    }
+    fn block(
+        &mut self,
+        body: &[Statement],
+        locals: &mut Vec<Value>,
+        depth: usize,
+    ) -> Execution<Control> {
+        for stmt in body {
+            if let Action::While(body) = &stmt.action {
+                while self.evaluate(&stmt.tree, locals, depth)? == Value::Bool(true) {
+                    match self.block(body, locals, depth)? {
+                        Control::Next | Control::Continue => continue,
+                        Control::Break => break,
+                        flow @ Control::Return(_) => return Ok(flow),
+                    }
+                }
+                continue;
+            }
+            let value = self.evaluate(&stmt.tree, locals, depth)?;
+            let nested = match &stmt.action {
+                Action::Bind { name, .. } => {
+                    // IDs in untaken branches may leave holes in the frame.
+                    if name.0 >= locals.len() {
+                        locals.resize(name.0 + 1, Value::Unit);
+                    }
+                    locals[name.0] = value;
+                    continue;
+                }
+                Action::Assign(name) => {
+                    locals[name.0] = value;
+                    continue;
+                }
+                Action::Print => {
+                    match value {
+                        Value::Int(n) => writeln!(self.output, "{n}"),
+                        Value::Bool(b) => writeln!(self.output, "{b}"),
+                        Value::Unit => unreachable!("checked print"),
+                    }
+                    .map_err(host)?;
+                    continue;
+                }
+                Action::Call => continue,
+                Action::Block(body) => body,
+                Action::If(yes, no) => {
+                    if value == Value::Bool(true) {
+                        yes
+                    } else {
+                        no
+                    }
+                }
+                Action::Break => return Ok(Control::Break),
+                Action::Continue => return Ok(Control::Continue),
+                Action::Return => return Ok(Control::Return(value)),
+                Action::While(_) => unreachable!("handled above"),
+            };
+            match self.block(nested, locals, depth)? {
+                Control::Next => (),
+                flow => return Ok(flow),
+            }
+        }
+        Ok(Control::Next)
+    }
+    fn evaluate(&mut self, tree: &[TypedNode], locals: &[Value], depth: usize) -> Execution<Value> {
+        if tree.is_empty() {
+            return Ok(Value::Unit);
+        }
+        let mut values = vec![Value::Unit; tree.len()];
+        let mut i = 0;
+        while i < tree.len() {
+            let node = &tree[i];
+            let result = match node.expr {
                 Expr::Int(n) => Ok(Value::Int(n)),
                 Expr::Bool(b) => Ok(Value::Bool(b)),
                 Expr::Read(id) => Ok(locals[id.0]),
                 Expr::Neg(id) => narrow(-values[id].int()),
+                Expr::Not(id) => Ok(Value::Bool(values[id] == Value::Bool(false))),
+                Expr::Call(id, ref args) => {
+                    if depth >= CALL_LIMIT {
+                        Err(Trap::Depth)
+                    } else {
+                        let args = args.iter().map(|&a| values[a]).collect();
+                        Ok(self.call(id.0, args, depth + 1)?)
+                    }
+                }
+                Expr::Bin(Binary::And | Binary::Or, _, b) => Ok(values[b]),
                 Expr::Bin(op, a, b) => binary(op, values[a], values[b]),
             };
-            match value {
-                Ok(v) => values.push(v),
-                Err(trap) => {
-                    output.flush().map_err(host)?;
-                    return Err((3, trap_message(source, node.span, trap)));
+            let value = result.map_err(|trap| (3, trap_message(self.source, node.span, trap)))?;
+            values[i] = value;
+            // A skipped operator may itself be the left operand of another one.
+            while let Some(end) = tree[i].shortcut {
+                let skip = match tree[end].expr {
+                    Expr::Bin(Binary::And, _, _) => value == Value::Bool(false),
+                    Expr::Bin(Binary::Or, _, _) => value == Value::Bool(true),
+                    _ => unreachable!("checked shortcut"),
+                };
+                if !skip {
+                    break;
                 }
+                i = end;
+                values[i] = value;
             }
+            i += 1;
         }
-        let result = values.pop().expect("checked expression");
-        match statement.action {
-            Action::Let { .. } => locals.push(result),
-            Action::Print => match result {
-                Value::Int(n) => writeln!(output, "{n}"),
-                Value::Bool(b) => writeln!(output, "{b}"),
-            }
-            .map_err(host)?,
-        }
+        Ok(values[tree.len() - 1])
     }
-    output.flush().map_err(host)
 }
 
+pub fn interpret(program: &Program, source: &Source) -> Execution<()> {
+    // Deep block nesting can multiply the host stack used by each ULang call.
+    std::thread::scope(|scope| {
+        let task = std::thread::Builder::new()
+            .stack_size(32 * 1024 * 1024)
+            .spawn_scoped(scope, || {
+                let mut engine = Interpreter {
+                    program,
+                    source,
+                    output: std::io::stdout().lock(),
+                };
+                let result = engine.call(program.main, Vec::new(), 1);
+                engine.output.flush().map_err(host)?;
+                result.map(|_| ())
+            })
+            .map_err(|e| (4, format!("cannot start interpreter: {e}")))?;
+        task.join()
+            .map_err(|_| (4, "interpreter thread failed".to_string()))?
+    })
+}
 #[test]
 fn widened_arithmetic() {
     use Value::Int;
