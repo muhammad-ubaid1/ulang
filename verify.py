@@ -1,4 +1,4 @@
-"""Cross-platform M0–M3 verification. No network or third-party Python packages."""
+"""Cross-platform M0–M4 verification. No network or third-party Python packages."""
 from pathlib import Path
 import os
 import re
@@ -44,6 +44,7 @@ def main():
         compiler = ROOT / "target" / profile / ("ulang" + SUFFIX)
         run(sys.executable, "tests/m2.py", compiler, *sys.argv[1:], timeout=300)
         run(sys.executable, "tests/m3.py", compiler, *sys.argv[1:], timeout=600)
+        run(sys.executable, "tests/m4.py", compiler, *sys.argv[1:], timeout=600)
     hello = ROOT / "target" / ("hello" + SUFFIX)
     run(TOOL, "build", "examples/hello.ulg", "-o", hello)
     if run(hello, timeout=15) != b"14\ntrue\n":

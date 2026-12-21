@@ -1,5 +1,8 @@
 use crate::{
-    ast::{Action, Block, Expr, Function, Method, Node, Parameter, Program, Statement},
+    ast::{
+        Action, Arm, Block, Builtin, Expr, Function, Method, Node, Parameter, Program, Statement,
+        Tag, Type,
+    },
     diagnostic::{Error, Result},
     span::Span,
 };
@@ -17,6 +20,7 @@ struct Binding {
 }
 
 struct Scope<'a, 's> {
+    tags: &'a HashMap<String, Tag>,
     functions: &'a HashMap<&'s str, (Symbol, Span)>,
     locals: HashMap<&'s str, Binding>,
     next: usize,
@@ -31,9 +35,38 @@ pub fn resolve(program: Program<&str>) -> Result<Program<Symbol>> {
             );
         }
     }
+    let mut tags = HashMap::from([
+        ("Ok".into(), Tag::Ok),
+        ("Err".into(), Tag::Err),
+        ("Some".into(), Tag::Some),
+        ("None".into(), Tag::None),
+    ]);
+    for (id, r) in program
+        .records
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.is_enum)
+    {
+        for (slot, f) in r.fields.iter().enumerate() {
+            if f.name == "_"
+                || signatures.contains_key(f.name.as_str())
+                || Builtin::parse(&f.name).is_some()
+                || tags
+                    .insert(f.name.clone(), Tag::Variant(id, slot))
+                    .is_some()
+            {
+                return Err(Error::at(
+                    f.span,
+                    "E215",
+                    "duplicate or conflicting enum variant",
+                ));
+            }
+        }
+    }
     let mut functions = vec![];
     for f in program.functions {
         let mut scope = Scope {
+            tags: &tags,
             functions: &signatures,
             locals: HashMap::new(),
             next: 0,
@@ -49,6 +82,7 @@ pub fn resolve(program: Program<&str>) -> Result<Program<Symbol>> {
         }
         let body = scope.block(f.body)?;
         functions.push(Function {
+            arity: f.arity,
             name: signatures[f.name].0,
             span: f.span,
             params,
@@ -91,6 +125,9 @@ impl<'s> Scope<'_, 's> {
             Expr::Neg(x) => Expr::Neg(x),
             Expr::Not(x) => Expr::Not(x),
             Expr::Bin(op, x, y) => Expr::Bin(op, x, y),
+            Expr::Read(name) if !self.locals.contains_key(name) && self.tags.contains_key(name) => {
+                Expr::Construct(self.tags[name], None)
+            }
             Expr::Read(name) => Expr::Read(self.lookup(name, span)?.id),
             Expr::Text(text) => Expr::Text(text),
             Expr::Bytes(bytes) => Expr::Bytes(bytes),
@@ -101,6 +138,48 @@ impl<'s> Scope<'_, 's> {
             Expr::Record(a, b) => Expr::Record(a, b),
             Expr::Store(a, b) => Expr::Store(a, b),
             Expr::Method(m, a, b) => Expr::Method(m, a, b),
+            Expr::Try(x) => Expr::Try(x),
+            Expr::Apply(name, types, args) if matches!(name, "Map" | "Set") => {
+                if !args.is_empty() {
+                    return Err(Error::at(
+                        span,
+                        "E208",
+                        "expected empty collection constructor",
+                    ));
+                }
+                Expr::Empty(match (name, types.as_slice()) {
+                    ("Map", [k, v]) => Type::Map(Box::new(k.clone()), Box::new(v.clone())),
+                    ("Set", [k]) => Type::Set(Box::new(k.clone())),
+                    _ => return Err(Error::at(span, "E218", "wrong collection type arguments")),
+                })
+            }
+            Expr::Apply(name, types, args) => {
+                let &(id, _) = self
+                    .functions
+                    .get(name)
+                    .ok_or_else(|| Error::at(span, "E207", "unknown generic function"))?;
+                Expr::Apply(id, types, args)
+            }
+            Expr::Call(name, args)
+                if !self.functions.contains_key(name) && self.tags.contains_key(name) =>
+            {
+                if args.len() != 1 {
+                    return Err(Error::at(
+                        span,
+                        "E208",
+                        "expected one variant payload, or omit parentheses for a bare variant",
+                    ));
+                }
+                Expr::Construct(self.tags[name], Some(args[0]))
+            }
+            Expr::Call(name, args)
+                if !self.functions.contains_key(name) && Builtin::parse(name).is_some() =>
+            {
+                Expr::Builtin(Builtin::parse(name).unwrap(), args)
+            }
+            Expr::Construct(..) | Expr::Empty(..) | Expr::Builtin(..) => {
+                unreachable!("resolved constructor")
+            }
             Expr::Call(name, args)
                 if !self.functions.contains_key(name)
                     && matches!(name, "len" | "Bytes" | "byte_len" | "scalar_count") =>
@@ -177,6 +256,35 @@ impl<'s> Scope<'_, 's> {
                     let body = self.block(body)?;
                     self.locals.remove(name);
                     Action::For(id, span, body)
+                }
+                Action::Match(arms) => {
+                    let mut out = vec![];
+                    for arm in arms {
+                        let tag =
+                            if arm.label == "_" {
+                                None
+                            } else {
+                                Some(*self.tags.get(&arm.label).ok_or_else(|| {
+                                    Error::at(arm.span, "E215", "unknown pattern")
+                                })?)
+                            };
+                        let binding = arm
+                            .binding
+                            .map(|name| self.declare(name, arm.span, false))
+                            .transpose()?;
+                        let body = self.block(arm.body)?;
+                        if let Some(name) = arm.binding {
+                            self.locals.remove(name);
+                        }
+                        out.push(Arm {
+                            label: arm.label,
+                            span: arm.span,
+                            tag,
+                            binding,
+                            body,
+                        });
+                    }
+                    Action::Match(out)
                 }
                 Action::While(b) => Action::While(self.block(b)?),
             };

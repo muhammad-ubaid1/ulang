@@ -15,7 +15,7 @@ import pub`. The name `main` is contextual.
 ## Programs
 
 Exactly one parameterless `fn main()` returns Unit. Top level allows
-function and record declarations. Within braces a complete statement ends at newline,
+function, enum and record declarations. Within braces a complete statement ends at newline,
 semicolon or the closing brace. A semicolon can separate statements on one
 line. Blank lines are harmless. Newlines inside parentheses or brackets and after `=`,
 a prefix operator or an infix operator continue a statement. A newline
@@ -48,7 +48,7 @@ immutable copies. Functions occupy a separate namespace, must have unique
 names and may call later declarations or recurse. Calls evaluate arguments
 once from left to right, checking exact arity and types. Multiline arguments
 and parameters are allowed inside parentheses, with no trailing comma.
-A standalone call may discard a result.
+A standalone call may discard a value except a Result.
 
 An omitted result type means Unit. Unit functions may fall through or use
 bare return. A newline after return ends it immediately. Unit has no literal
@@ -66,7 +66,7 @@ From strongest to weakest binding power, parentheses group explicitly.
 
 | Operators | Associativity | Inputs | Result |
 |---|---|---|---|
-| field, method, index and slice | left | see Practical data | depends on receiver |
+| field, method, index, slice and postfix `?` | left | see Practical data | depends on receiver |
 | unary `-` | right | Int | Int |
 | unary `!` | right | Bool | Bool |
 | `* / %` | left | Int | Int |
@@ -103,7 +103,9 @@ outside a loop and E206 flags unreachable statements. E207–E210 report
 unknown functions, argument count, Unit value misuse and incomplete returns,
 respectively. E211 reports invalid records and fields, E212 invalid methods,
 E213 missing collection context or array length mismatches and E214
-unsupported indexing or iteration. R001, R002 and R003 denote overflow, zero divisor and call depth.
+unsupported indexing or iteration. E215 covers variants and match arms,
+E216 incompatible propagation, E217 unhandled Results, E218 generic
+arguments and E219 invalid key types. R001, R002 and R003 denote overflow, zero divisor and call depth.
 Neither check nor build executes the source. Interpret and native execution
 have identical observable language semantics.
 
@@ -116,13 +118,13 @@ have identical observable language semantics.
 | 4 | Compiler, output, toolchain or detected host failure |
 
 External termination and resource exhaustion may prevent any diagnostic
-or normal exit. ULang has no recoverable error values in this subset.
+or normal exit. Recoverable failures use Result.
 R004, R005 and R006 denote bounds, byte range and excessive data nesting.
 
 ## Practical data
 
 Locals may specify a type after a colon. Parameters, fields and results can use
-all M3 value types. Assignment, binding, argument passing, returns, field reads
+all value types. Assignment, binding, argument passing, returns, field reads
 and slices produce independent values. Mutating a field or element requires a
 var root. Evaluate the target and its indices once, left to right, before the
 right side. Check the destination again on write if the right side mutated
@@ -178,8 +180,7 @@ valid through the length. Negative, reversed or past-end slice bounds trap
 with R004. Single indices require Int in [0, length), otherwise R004.
 The .get(i) method returns an optional copy, absent for any invalid index.
 Test .is_some() or .is_none(), or use .unwrap_or(fallback) with an eagerly
-evaluated value of the element type. General option constructors and matching
-belong to M4.
+evaluated value of the element type. See Tagged values below.
 
 List and Bytes allow .push(value), .pop(), .insert(i, value), .remove(i)
 and .clear() on mutable places. Pop returns an optional last value, absent
@@ -204,3 +205,71 @@ in any order. Initializers run in written order. Field types are explicit.
 Records use nominal typing. By-value cycles are illegal. A List can provide
 indirection for recursive records. Excessive runtime nesting traps with R006.
 Only Int, Bool and String are directly printable.
+
+## Tagged values
+
+Declare a closed type with `enum Event { Stop, Count(Int) }`. Variants
+have globally unique names and zero or one payload. Write `Stop` or
+`Count(4)`. A tuple can hold multiple payload components. `Option<T>` has
+Some(T) and None. `Result<T,E>` has Ok(T) and Err(E). Supply the missing
+type information for None, Ok and Err via an expected type such as a
+return type, parameter or local annotation.
+
+A match statement examines its subject once. Each comma-separated arm
+uses a variant name, a payload binding in parentheses when required,
+`=>` and a statement or block. The payload is an immutable copy local to
+that arm. A final `_` covers the remaining variants. Reject missing,
+duplicate, foreign and unreachable cases. No guards or nested patterns.
+Only the selected arm runs. All arms must transfer control for the whole
+match to do so.
+
+Postfix `?` binds like field access. It yields the payload of Some or Ok.
+None immediately returns None from an Option function. Err immediately
+returns the same error from a Result function with the same error type.
+Later operands are skipped. Arithmetic traps remain traps. A standalone
+Result call and unused direct Result bindings are errors. Bind a Result
+with let, then match, propagate, return or pass it on. The checker requires
+a read of each direct Result binding on every branch before exit. It
+treats short-circuited operands and loops that may execute zero times as
+optional. A possible early return from `?` can skip later reads. This
+check concerns direct values, without tracking payloads after storage
+inside an aggregate or through an abstract type parameter.
+
+## Generic declarations
+
+Write `fn id<T>(x:T)->T { return x }` and `struct Boxed<T> { value:T }`.
+Supply explicit type arguments at each call and construction, as in
+`id<Int>(3)` and `Boxed<String>{value:"abc"}`. Type parameters must be
+distinct. The body must type check for arbitrary value types, with copying
+and equality available. Generic functions and record declarations can pass
+a parameter directly as a type argument or supply a closed type. No
+expanding recursive specialization. By-value cycles through tuples,
+arrays, records, enum payloads, Option or Result are invalid.
+
+## Ordered collections
+
+Construct empty collections with `Map<String, Int>()` or `Set<Int>()`.
+Keys and set elements must be Int, Bool or String. Both collections
+provide len, is_empty, clear, insert, remove and snapshot iteration in
+insertion order. Equality includes order. Replacing a map value or
+reinserting a present set element preserves its position. Removing then
+reinserting appends. A map yields (key, value) tuples. Use contains_key(k),
+get(k) returning `Option<V>`, insert(k,v) returning Unit and remove(k)
+returning `Option<V>`. Sets yield elements. Use contains(x), insert(x)
+and remove(x), each returning Bool for membership or a change.
+All mutations require a var root.
+
+## Typed input
+
+`read_line()`, `read_int()` and `read_bool()` return a Result with String
+errors and an Option of the requested type. Each consumes one line,
+removes LF and an immediately preceding CR, and accepts an unterminated
+final line. EOF returns Ok(None). An empty line is Ok(Some("")) for
+read_line. Reading emits no prompts. I/O errors give "input error" and
+invalid UTF-8 gives "invalid UTF-8". `decode_utf8(bytes)` returns
+`Result<String,String>`. `parse_int(s)` and `parse_bool(s)` return Result
+with a String error. Like typed reads, they trim surrounding whitespace,
+accept signed decimal digits in Int range or exactly true and false,
+and return "invalid Int" or "invalid Bool" on failure. String method
+`.split_whitespace()` returns a list of nonempty Unicode whitespace-separated
+words in source order.

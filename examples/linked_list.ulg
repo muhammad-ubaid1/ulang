@@ -1,0 +1,23 @@
+struct Node<T> {
+    value: T,
+    next: Option<Int>
+}
+
+fn main() {
+    var nodes: List<Node<String>> = []
+    var head: Option<Int> = None
+    for name in ["Ada", "Lin", "Sam"] {
+        nodes.push(Node<String> { value: name, next: head })
+        head = Some(nodes.len() - 1)
+    }
+    while true {
+        match head {
+            Some(i) => {
+                let node = nodes[i]
+                print(node.value)
+                head = node.next
+            },
+            None => break,
+        }
+    }
+}

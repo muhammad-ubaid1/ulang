@@ -18,6 +18,8 @@ impl Type {
     pub fn iteration(&self) -> Option<Type> {
         match self {
             Type::Range => Some(Type::Int),
+            Type::Map(k, v) => Some(Type::Tuple(vec![*k.clone(), *v.clone()])),
+            Type::Set(t) => Some(*t.clone()),
             Type::Text => Some(Type::Text),
             _ => self.element(),
         }
@@ -35,13 +37,9 @@ impl Type {
                 return false;
             }
             *remaining -= 1;
-            match ty {
-                Type::Tuple(types) => types.iter().all(|t| visit(t, depth + 1, remaining)),
-                Type::List(t) | Type::Array(t, _) | Type::Optional(t) => {
-                    visit(t, depth + 1, remaining)
-                }
-                _ => true,
-            }
+            ty.children()
+                .into_iter()
+                .all(|t| visit(t, depth + 1, remaining))
         }
         if !visit(self, 0, &mut 512) {
             return Err(Error::at(
@@ -59,8 +57,7 @@ pub fn validate_records(records: &[Record]) -> Result<()> {
     fn visit(
         ty: &Type,
         records: &[Record],
-        active: &mut [bool],
-        memo: &mut [usize],
+        memo: &mut HashMap<Type, Option<usize>>,
         depth: usize,
         span: Span,
     ) -> Result<usize> {
@@ -72,38 +69,47 @@ pub fn validate_records(records: &[Record]) -> Result<()> {
             ));
         }
         let height = match ty {
-            Type::Record(id) => {
-                if active[*id] {
-                    return Err(Error::at(
-                        span,
-                        "E211",
-                        "recursive by-value record: use List for indirection",
-                    ));
+            Type::Record(id, args) => {
+                // Cache instantiated layouts. An entry without a height is on
+                // the active path. Type arguments matter only where used.
+                if let Some(height) = memo.get(ty) {
+                    return height.ok_or_else(|| {
+                        Error::at(
+                            span,
+                            "E211",
+                            "recursive by-value type: use List for indirection",
+                        )
+                    });
                 }
-                if memo[*id] > 0 {
-                    return Ok(memo[*id]);
+                if memo.len() >= 4096 {
+                    return Err(Error::at(span, "E102", "too many type layouts"));
                 }
-                active[*id] = true;
+                memo.insert(ty.clone(), None);
                 let mut max = 0;
                 for field in &records[*id].fields {
-                    max = max.max(visit(
-                        &field.ty,
-                        records,
-                        active,
-                        memo,
-                        depth + 1,
-                        field.span,
-                    )?);
+                    let field_type = field.ty.substitute(args);
+                    field_type.check_size(field.span)?;
+                    max = max.max(visit(&field_type, records, memo, depth + 1, field.span)?);
                 }
-                active[*id] = false;
-                memo[*id] = max + 1;
+                memo.insert(ty.clone(), Some(max + 1));
                 max + 1
             }
-            Type::Array(elem, _) => 1 + visit(elem, records, active, memo, depth + 1, span)?,
+            Type::Outcome(a, b) => {
+                1 + visit(a, records, memo, depth + 1, span)?.max(visit(
+                    b,
+                    records,
+                    memo,
+                    depth + 1,
+                    span,
+                )?)
+            }
+            Type::Optional(elem) | Type::Array(elem, _) => {
+                1 + visit(elem, records, memo, depth + 1, span)?
+            }
             Type::Tuple(types) => {
                 let mut max = 0;
                 for t in types {
-                    max = max.max(visit(t, records, active, memo, depth + 1, span)?);
+                    max = max.max(visit(t, records, memo, depth + 1, span)?);
                 }
                 max + 1
             }
@@ -119,9 +125,8 @@ pub fn validate_records(records: &[Record]) -> Result<()> {
         Ok(height)
     }
     let mut names = HashMap::new();
-    let mut memo = vec![0; records.len()];
-    let mut active = vec![false; records.len()];
-    for (id, record) in records.iter().enumerate() {
+    let mut memo = HashMap::new();
+    for record in records {
         if let Some(prev) = names.insert(&record.name, record.span) {
             return Err(Error::at(record.span, "E211", "duplicate record name")
                 .related(prev, "first declared"));
@@ -132,12 +137,14 @@ pub fn validate_records(records: &[Record]) -> Result<()> {
                 return Err(Error::at(f.span, "E211", "duplicate record field")
                     .related(prev, "first declared"));
             }
-            f.ty.check_size(f.span)?;
+            f.ty.validate(records, f.span)?;
         }
+    }
+    // Validate arities before substituting parameters in forward references.
+    for (id, record) in records.iter().enumerate() {
         visit(
-            &Type::Record(id),
+            &Type::Record(id, (0..record.arity).map(Type::Param).collect()),
             records,
-            &mut active,
             &mut memo,
             0,
             record.span,
@@ -155,7 +162,7 @@ pub fn field_type(records: &[Record], ty: &Type, field: &mut Field) -> Result<Ty
         )
     };
     match ty {
-        Type::Record(id) => {
+        Type::Record(id, args) if !records[*id].is_enum => {
             let (index, param) = records[*id]
                 .fields
                 .iter()
@@ -163,7 +170,7 @@ pub fn field_type(records: &[Record], ty: &Type, field: &mut Field) -> Result<Ty
                 .find(|(_, f)| f.name == field.label)
                 .ok_or_else(invalid)?;
             field.slot = index;
-            Ok(param.ty.clone())
+            Ok(param.ty.substitute(args))
         }
         Type::Tuple(types) => {
             field.slot = field.label.parse().map_err(|_| invalid())?;
@@ -190,6 +197,23 @@ pub fn method_type(
     };
     let elem = || ty.element().ok_or_else(invalid);
     let (params, result) = match method {
+        Words if *ty == Type::Text => (vec![], Type::List(Box::new(Type::Text))),
+        Len if matches!(ty, Type::Map(..) | Type::Set(_)) => (vec![], Type::Int),
+        Empty if matches!(ty, Type::Map(..) | Type::Set(_)) => (vec![], Type::Bool),
+        Clear if matches!(ty, Type::Map(..) | Type::Set(_)) => (vec![], Type::Unit),
+        Get | Insert | Remove | ContainsKey if matches!(ty, Type::Map(..)) => {
+            let Type::Map(k, v) = ty else { unreachable!() };
+            let key = *k.clone();
+            match method {
+                Insert => (vec![key, *v.clone()], Type::Unit),
+                ContainsKey => (vec![key], Type::Bool),
+                _ => (vec![key], Type::Optional(v.clone())),
+            }
+        }
+        Insert | Remove | Contains if matches!(ty, Type::Set(_)) => {
+            let Type::Set(k) = ty else { unreachable!() };
+            (vec![*k.clone()], Type::Bool)
+        }
         Len if ty.element().is_some() => (vec![], Type::Int),
         Empty if ty.element().is_some() || *ty == Type::Text => (vec![], Type::Bool),
         Get => (vec![Type::Int], Type::Optional(Box::new(elem()?))),

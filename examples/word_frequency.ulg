@@ -1,0 +1,25 @@
+fn count() -> Result<Map<String, Int>, String> {
+    var words = Map<String, Int>()
+    while true {
+        match read_line()? {
+            Some(line) => {
+                for word in line.split_whitespace() {
+                    words.insert(word, words.get(word).unwrap_or(0) + 1)
+                }
+            },
+            None => return Ok(words),
+        }
+    }
+}
+
+fn main() {
+    match count() {
+        Ok(words) => {
+            for pair in words {
+                print(pair.0)
+                print(pair.1)
+            }
+        },
+        Err(message) => print(message),
+    }
+}

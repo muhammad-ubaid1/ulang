@@ -22,6 +22,8 @@ pub enum Kind {
     Comma,
     Colon,
     Arrow,
+    FatArrow,
+    Question,
     Assign,
     Operator,
     Semicolon,

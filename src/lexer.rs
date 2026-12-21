@@ -92,6 +92,11 @@ pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
             ',' => Kind::Comma,
             ':' => Kind::Colon,
             '!' | '+' | '-' | '*' | '/' | '%' | '<' | '>' => Kind::Operator,
+            '?' => Kind::Question,
+            '=' if tail.starts_with("=>") => {
+                size = 2;
+                Kind::FatArrow
+            }
             '=' => Kind::Assign,
             '(' => Kind::Open,
             ')' => Kind::Close,

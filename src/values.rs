@@ -1,6 +1,6 @@
 //! Independent data operations for the reference interpreter.
 use crate::{
-    ast::{Expr, Method, Type},
+    ast::{Builtin, Expr, Method, Tag, Type},
     ir::TypedNode,
 };
 
@@ -12,7 +12,7 @@ pub enum Value {
     Text(String),
     Seq(Vec<Value>),
     Range(i64, i64),
-    Optional(Option<Box<Value>>),
+    Tagged(Tag, Option<Box<Value>>),
 }
 #[derive(Debug, PartialEq, Eq)]
 pub enum Trap {
@@ -50,10 +50,16 @@ impl Value {
         text
     }
     fn optional(&self) -> Option<&Value> {
-        let Self::Optional(v) = self else {
-            unreachable!("checked optional")
+        self.parts().1
+    }
+    pub fn parts(&self) -> (Tag, Option<&Value>) {
+        let Self::Tagged(tag, v) = self else {
+            unreachable!("checked variant")
         };
-        v.as_deref()
+        (*tag, v.as_deref())
+    }
+    fn option(v: Option<Box<Value>>) -> Self {
+        Self::Tagged(if v.is_some() { Tag::Some } else { Tag::None }, v)
     }
     fn checked_byte(&self) -> Result<(), Trap> {
         if !(0..=255).contains(&self.int()) {
@@ -71,7 +77,7 @@ impl Value {
                     item.depth(remaining - 1)?;
                 }
             }
-            Self::Optional(Some(v)) => v.depth(remaining - 1)?,
+            Self::Tagged(_, Some(v)) => v.depth(remaining - 1)?,
             _ => (),
         }
         Ok(())
@@ -143,6 +149,11 @@ pub fn evaluate(
     let node = &tree[id];
     let copy = |ids: &[usize]| ids.iter().map(|&i| values[i].clone()).collect::<Vec<_>>();
     let result = match &node.expr {
+        Expr::Construct(tag, value) => {
+            Value::Tagged(*tag, value.map(|i| Box::new(values[i].clone())))
+        }
+        Expr::Builtin(op, args) => input(*op, args, values),
+        Expr::Empty(_) => Value::Seq(vec![]),
         Expr::Text(text) => Value::Text(text.clone()),
         Expr::Bytes(bytes) => Value::Seq(bytes.iter().map(|&b| Value::Int(b.into())).collect()),
         Expr::List(ids) | Expr::Tuple(ids) => {
@@ -195,12 +206,40 @@ pub fn evaluate(
                     seq.push(element(0)?);
                     Value::Unit
                 }
+                Method::Insert | Method::Remove
+                    if matches!(tree[*base].ty, Type::Set(_) | Type::Map(..)) =>
+                {
+                    let key = &values[args[0]];
+                    let map = matches!(tree[*base].ty, Type::Map(..));
+                    let slot = lookup(seq, key, map);
+                    if *method == Method::Remove {
+                        let removed = slot.map(|i| seq.remove(i));
+                        if map {
+                            Value::option(removed.map(|row| Box::new(row.seq()[1].clone())))
+                        } else {
+                            Value::Bool(removed.is_some())
+                        }
+                    } else if map {
+                        let entry = Value::Seq(copy(args));
+                        if let Some(i) = slot {
+                            seq[i] = entry
+                        } else {
+                            seq.push(entry)
+                        }
+                        Value::Unit
+                    } else {
+                        if slot.is_none() {
+                            seq.push(key.clone())
+                        }
+                        Value::Bool(slot.is_none())
+                    }
+                }
                 Method::Insert => {
                     let index = position(values[args[0]].int(), seq.len() + 1)?;
                     seq.insert(index, element(1)?);
                     Value::Unit
                 }
-                Method::Pop => Value::Optional(seq.pop().map(Box::new)),
+                Method::Pop => Value::option(seq.pop().map(Box::new)),
                 Method::Clear => {
                     seq.clear();
                     Value::Unit
@@ -239,9 +278,25 @@ pub fn evaluate(
                     target.clone()
                 }
                 Method::Slice => target.slice(arg(0).int(), arg(1).int())?,
+                Method::Words => Value::Seq(
+                    target
+                        .text()
+                        .split_whitespace()
+                        .map(|s| Value::Text(s.into()))
+                        .collect(),
+                ),
+                Method::Contains | Method::ContainsKey => Value::Bool(
+                    lookup(target.seq(), arg(0), *method == Method::ContainsKey).is_some(),
+                ),
+                Method::Get if matches!(tree[*base].ty, Type::Map(..)) => {
+                    let seq = target.seq();
+                    Value::option(
+                        lookup(seq, arg(0), true).map(|i| Box::new(seq[i].seq()[1].clone())),
+                    )
+                }
                 Method::Get => {
                     let seq = target.seq();
-                    Value::Optional(
+                    Value::option(
                         position(arg(0).int(), seq.len())
                             .ok()
                             .map(|i| Box::new(seq[i].clone())),
@@ -257,4 +312,36 @@ pub fn evaluate(
     };
     result.depth(96)?;
     Ok(result)
+}
+
+fn lookup(items: &[Value], key: &Value, map: bool) -> Option<usize> {
+    items
+        .iter()
+        .position(|v| if map { &v.seq()[0] == key } else { v == key })
+}
+
+fn input(op: Builtin, args: &[usize], values: &[Value]) -> Value {
+    use crate::input;
+    use Builtin::*;
+    let arg = || &values[args[0]];
+    let result = match op {
+        ReadLine | ReadInt | ReadBool => input::read_line().and_then(|line| {
+            line.map(|s| match op {
+                ReadInt => input::parse_int(&s).map(Value::Int),
+                ReadBool => input::parse_bool(&s).map(Value::Bool),
+                _ => Ok(Value::Text(s)),
+            })
+            .transpose()
+            .map(|v| Value::option(v.map(Box::new)))
+        }),
+        ParseInt => input::parse_int(arg().text()).map(Value::Int),
+        ParseBool => input::parse_bool(arg().text()).map(Value::Bool),
+        Decode => {
+            input::decode(arg().seq().iter().map(|b| b.int() as u8).collect()).map(Value::Text)
+        }
+    };
+    match result {
+        Ok(v) => Value::Tagged(Tag::Ok, Some(Box::new(v))),
+        Err(s) => Value::Tagged(Tag::Err, Some(Box::new(Value::Text(s)))),
+    }
 }

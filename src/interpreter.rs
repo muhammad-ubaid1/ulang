@@ -1,5 +1,5 @@
 use crate::{
-    ast::{Action, Binary, Expr},
+    ast::{Action, Binary, Expr, Tag},
     ir::{Program, Statement, TypedNode, CALL_LIMIT},
     source::Source,
     span::Span,
@@ -87,7 +87,12 @@ impl<W: Write> Interpreter<'_, W> {
     ) -> Execution<Control> {
         for stmt in body {
             if let Action::While(body) = &stmt.action {
-                while self.evaluate(&stmt.tree, locals, depth)? == Value::Bool(true) {
+                loop {
+                    match self.evaluate(&stmt.tree, locals, depth)? {
+                        Ok(Value::Bool(true)) => (),
+                        Ok(_) => break,
+                        Err(v) => return Ok(Control::Return(v)),
+                    }
                     match self.block(body, locals, depth)? {
                         Control::Next | Control::Continue => continue,
                         Control::Break => break,
@@ -96,7 +101,10 @@ impl<W: Write> Interpreter<'_, W> {
                 }
                 continue;
             }
-            let value = self.evaluate(&stmt.tree, locals, depth)?;
+            let value = match self.evaluate(&stmt.tree, locals, depth)? {
+                Ok(v) => v,
+                Err(v) => return Ok(Control::Return(v)),
+            };
             if let Action::For(name, _, body) = &stmt.action {
                 if name.0 >= locals.len() {
                     locals.resize(name.0 + 1, Value::Unit);
@@ -135,6 +143,20 @@ impl<W: Write> Interpreter<'_, W> {
                     continue;
                 }
                 Action::Call => continue,
+                Action::Match(arms) => {
+                    let (tag, payload) = value.parts();
+                    let arm = arms
+                        .iter()
+                        .find(|a| a.tag.is_none() || a.tag == Some(tag))
+                        .unwrap();
+                    if let Some(id) = arm.binding {
+                        if id.0 >= locals.len() {
+                            locals.resize(id.0 + 1, Value::Unit);
+                        }
+                        locals[id.0] = payload.unwrap().clone();
+                    }
+                    &arm.body
+                }
                 Action::Block(body) => body,
                 Action::If(yes, no) => {
                     if value == Value::Bool(true) {
@@ -160,9 +182,10 @@ impl<W: Write> Interpreter<'_, W> {
         tree: &[TypedNode],
         locals: &mut [Value],
         depth: usize,
-    ) -> Execution<Value> {
+    ) -> Execution<Result<Value, Value>> {
+        // An inner Err propagates a language value out of this call only.
         if tree.is_empty() {
-            return Ok(Value::Unit);
+            return Ok(Ok(Value::Unit));
         }
         let mut values = vec![Value::Unit; tree.len()];
         let mut i = 0;
@@ -174,7 +197,14 @@ impl<W: Write> Interpreter<'_, W> {
                 Expr::Read(id) => Ok(locals[id.0].clone()),
                 Expr::Neg(id) => narrow(-i128::from(values[id].int())),
                 Expr::Not(id) => Ok(Value::Bool(values[id] == Value::Bool(false))),
-                Expr::Call(id, ref args) => {
+                Expr::Try(base) => {
+                    let (tag, payload) = values[base].parts();
+                    if matches!(tag, Tag::None | Tag::Err) {
+                        return Ok(Err(values[base].clone()));
+                    }
+                    Ok(payload.unwrap().clone())
+                }
+                Expr::Call(id, ref args) | Expr::Apply(id, _, ref args) => {
                     if depth >= CALL_LIMIT {
                         Err(Trap::Depth)
                     } else {
@@ -203,7 +233,7 @@ impl<W: Write> Interpreter<'_, W> {
             }
             i += 1;
         }
-        Ok(values.pop().unwrap())
+        Ok(Ok(values.pop().unwrap()))
     }
 }
 

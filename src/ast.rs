@@ -1,7 +1,7 @@
 use crate::span::Span;
 pub type Id = usize;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Type {
     Int,
     Bool,
@@ -11,7 +11,11 @@ pub enum Type {
     List(Box<Type>),
     Array(Box<Type>, usize),
     Tuple(Vec<Type>),
-    Record(usize),
+    Record(usize, Vec<Type>),
+    Param(usize),
+    Outcome(Box<Type>, Box<Type>),
+    Map(Box<Type>, Box<Type>),
+    Set(Box<Type>),
     Optional(Box<Type>),
     Unit,
 }
@@ -59,7 +63,12 @@ pub enum Expr<Name> {
     Bytes(Vec<u8>),
     List(Vec<Id>),
     Tuple(Vec<Id>),
-    Record(usize, Vec<(Field, Id)>),
+    Record(Type, Vec<(Field, Id)>),
+    Apply(Name, Vec<Type>, Vec<Id>),
+    Construct(Tag, Option<Id>),
+    Builtin(Builtin, Vec<Id>),
+    Empty(Type),
+    Try(Id),
     Field(Id, Field),
     Index(Id, Id),
     Method(Method, Id, Vec<Id>),
@@ -89,6 +98,7 @@ pub enum Action<N, T> {
     Block(Block<N, T>),
     If(Block<N, T>, Block<N, T>),
     While(Block<N, T>),
+    Match(Vec<Arm<N, T>>),
     For(N, Span, Block<N, T>),
 }
 #[derive(Debug)]
@@ -105,6 +115,7 @@ pub struct Parameter<N> {
 }
 #[derive(Debug)]
 pub struct Function<N, T = Node<N>> {
+    pub arity: usize,
     pub name: N,
     pub span: Span,
     pub params: Vec<Parameter<N>>,
@@ -120,6 +131,8 @@ pub struct Program<N, T = Node<N>> {
 
 #[derive(Debug)]
 pub struct Record {
+    pub arity: usize,
+    pub is_enum: bool,
     pub name: String,
     pub fields: Vec<Parameter<String>>,
     pub span: Span,
@@ -150,6 +163,9 @@ pub enum Method {
     AsBytes,
     IsSome,
     IsNone,
+    Contains,
+    ContainsKey,
+    Words,
     UnwrapOr,
 }
 
@@ -172,6 +188,9 @@ impl Method {
             "bytes" => Bytes,
             "is_some" => IsSome,
             "is_none" => IsNone,
+            "contains" => Contains,
+            "contains_key" => ContainsKey,
+            "split_whitespace" => Words,
             "unwrap_or" => UnwrapOr,
             _ => return None,
         })
@@ -181,5 +200,47 @@ impl Method {
             self,
             Self::Push | Self::Pop | Self::Remove | Self::Insert | Self::Clear
         )
+    }
+}
+
+#[derive(Debug)]
+pub struct Arm<N, T> {
+    pub label: String,
+    pub span: Span,
+    pub tag: Option<Tag>,
+    pub binding: Option<N>,
+    pub body: Block<N, T>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tag {
+    Some,
+    None,
+    Ok,
+    Err,
+    Variant(usize, usize),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Builtin {
+    ReadLine,
+    ReadInt,
+    ReadBool,
+    ParseInt,
+    ParseBool,
+    Decode,
+}
+
+impl Builtin {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "read_line" => Self::ReadLine,
+            "read_int" => Self::ReadInt,
+            "read_bool" => Self::ReadBool,
+            "parse_int" => Self::ParseInt,
+            "parse_bool" => Self::ParseBool,
+            "decode_utf8" => Self::Decode,
+            _ => return None,
+        })
     }
 }

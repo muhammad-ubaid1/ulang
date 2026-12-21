@@ -1,6 +1,6 @@
-//! Native layouts and expression emission for checked M3 nodes.
+//! Native layouts and expression emission for checked data nodes.
 use crate::{
-    ast::{Expr, Method, Record, Type},
+    ast::{Builtin, Expr, Method, Record, Tag, Type},
     ir::TypedNode,
 };
 use std::fmt::Write;
@@ -19,19 +19,87 @@ pub fn rust_type(ty: &Type) -> String {
             types.iter().map(rust_type).collect::<Vec<_>>().join(",")
         ),
         Type::Optional(t) => format!("Option<{}>", rust_type(t)),
-        Type::Record(i) => format!("Box<Record{i}>"),
+        Type::Record(i, types) => format!("Box<Record{i}{}>", type_args(types)),
+        Type::Outcome(t, e) => format!("Result<{},{}>", rust_type(t), rust_type(e)),
+        Type::Param(i) => format!("T{i}"),
+        Type::Map(k, v) => format!("Vec<Box<({},{})>>", rust_type(k), rust_type(v)),
+        Type::Set(t) => format!("Vec<{}>", rust_type(t)),
     }
 }
 
+pub fn type_args(types: &[Type]) -> String {
+    if types.is_empty() {
+        return String::new();
+    }
+    format!(
+        "<{}>",
+        types.iter().map(rust_type).collect::<Vec<_>>().join(",")
+    )
+}
+pub fn parameters(n: usize) -> String {
+    if n == 0 {
+        return String::new();
+    }
+    format!(
+        "<{}>",
+        (0..n)
+            .map(|i| format!("T{i}:Clone+PartialEq+Depth"))
+            .collect::<Vec<_>>()
+            .join(",")
+    )
+}
+pub fn variant(tag: Tag) -> String {
+    match tag {
+        Tag::Variant(id, slot) => format!("Record{id}::V{slot}"),
+        _ => format!("{tag:?}"),
+    }
+}
 pub fn layouts(rust: &mut String, records: &[Record]) {
     for (i, record) in records.iter().enumerate() {
-        writeln!(rust, "#[derive(Clone,PartialEq)] struct Record{i} {{").unwrap();
+        if record.is_enum {
+            writeln!(rust, "#[derive(Clone,PartialEq)] enum Record{i} {{").unwrap();
+            for (slot, f) in record.fields.iter().enumerate() {
+                let payload = if f.ty == Type::Unit {
+                    String::new()
+                } else {
+                    format!("({})", rust_type(&f.ty))
+                };
+                writeln!(rust, "V{slot}{payload},").unwrap();
+            }
+            writeln!(
+                rust,
+                "}} impl Depth for Record{i} {{fn fits(&self,n:usize)->bool{{n>0 && match self {{"
+            )
+            .unwrap();
+            for (slot, f) in record.fields.iter().enumerate() {
+                let arm = if f.ty == Type::Unit {
+                    "=>true"
+                } else {
+                    "(v)=>v.fits(n-1)"
+                };
+                writeln!(rust, "Self::V{slot}{arm},").unwrap();
+            }
+            rust.push_str("} } }\n");
+            continue;
+        }
+        let params = parameters(record.arity);
+        let types = (0..record.arity).map(Type::Param).collect::<Vec<_>>();
+        writeln!(
+            rust,
+            "#[derive(Clone,PartialEq)] struct Record{i}{params} {{"
+        )
+        .unwrap();
+        if !types.is_empty() {
+            let tuple = types.iter().map(rust_type).collect::<Vec<_>>().join(",");
+            writeln!(rust, "marker:std::marker::PhantomData<({tuple},)>,").unwrap();
+        }
         for (slot, field) in record.fields.iter().enumerate() {
             writeln!(rust, "m{slot}: {},", rust_type(&field.ty)).unwrap();
         }
         writeln!(
             rust,
-            "}}\nimpl Depth for Record{i} {{ fn fits(&self,n:usize)->bool {{ n>0"
+            "}} impl{params} Depth for Record{i}{} {{ fn fits(&self,n:usize)->bool {{ n>0",
+            type_args(&types)
         )
         .unwrap();
         for slot in 0..record.fields.len() {
@@ -60,7 +128,7 @@ pub fn layouts(rust: &mut String, records: &[Record]) {
 }
 
 fn field(ty: &Type, slot: usize) -> String {
-    if matches!(ty, Type::Record(_)) {
+    if matches!(ty, Type::Record(..)) {
         format!("m{slot}")
     } else {
         slot.to_string()
@@ -110,6 +178,18 @@ fn mutation(
     let action = match method {
         None => format!("*dst = {}", value(0)),
         Some(Method::Push) => format!("dst.push({})", value(0)),
+        Some(Method::Insert) if matches!(tree[target].ty, Type::Map(..)) => {
+            format!("map_insert(dst,{},{})", value(0), value(1))
+        }
+        Some(Method::Insert) if matches!(tree[target].ty, Type::Set(_)) => {
+            format!("set_insert(dst,{})", value(0))
+        }
+        Some(Method::Remove) if matches!(tree[target].ty, Type::Map(..)) => {
+            format!("map_remove(dst,&v{})", args[0])
+        }
+        Some(Method::Remove) if matches!(tree[target].ty, Type::Set(_)) => {
+            format!("set_remove(dst,&v{})", args[0])
+        }
         Some(Method::Insert) => format!(
             "dst.insert(position(v{},dst.len()+1,{loc}),{})",
             args[0],
@@ -145,13 +225,46 @@ pub fn emit(tree: &[TypedNode], i: usize, line: usize, col: usize) -> String {
             }
         }
         Expr::Tuple(items) => format!("Box::new(({}))", args(items)),
-        Expr::Record(id, fields) => {
+        Expr::Construct(tag, payload) => {
+            let name = variant(*tag);
+            let expr = payload.map_or(name.clone(), |v| format!("{name}(v{v}.clone())"));
+            if matches!(tag, Tag::Variant(..)) {
+                format!("Box::new({expr})")
+            } else {
+                expr
+            }
+        }
+        Expr::Empty(_) => "Vec::new()".into(),
+        Expr::Try(base) => format!("v{base}?"),
+        Expr::Builtin(op, args) => match op {
+            Builtin::ReadLine => "input::read_line()".into(),
+            Builtin::ReadInt => {
+                "input::read_line().and_then(|s|s.as_deref().map(input::parse_int).transpose())"
+                    .into()
+            }
+            Builtin::ReadBool => {
+                "input::read_line().and_then(|s|s.as_deref().map(input::parse_bool).transpose())"
+                    .into()
+            }
+            Builtin::ParseInt => format!("input::parse_int(&v{})", args[0]),
+            Builtin::ParseBool => format!("input::parse_bool(&v{})", args[0]),
+            Builtin::Decode => format!(
+                "input::decode(v{}.iter().map(|b|*b as u8).collect())",
+                args[0]
+            ),
+        },
+        Expr::Record(Type::Record(id, types), fields) => {
+            let marker = if types.is_empty() {
+                ""
+            } else {
+                "marker:std::marker::PhantomData,"
+            };
             let entries = fields
                 .iter()
                 .map(|(field, v)| format!("m{}:v{v}.clone()", field.slot))
                 .collect::<Vec<_>>()
                 .join(",");
-            format!("Box::new(Record{id}{{{entries}}})")
+            format!("Box::new(Record{id}{{{marker}{entries}}})")
         }
         Expr::Field(base, f) => format!("v{base}.{}.clone()", field(&tree[*base].ty, f.slot)),
         Expr::Index(base, index) if tree[*index].ty == Type::Range => {
@@ -165,6 +278,13 @@ pub fn emit(tree: &[TypedNode], i: usize, line: usize, col: usize) -> String {
         Expr::Method(m, base, params) => match m {
             Method::Len | Method::ByteLen => format!("v{base}.len() as i64"),
             Method::Empty => format!("v{base}.is_empty()"),
+            Method::Words => format!("v{base}.split_whitespace().map(String::from).collect()"),
+            Method::Contains => format!("v{base}.contains(&v{})", params[0]),
+            Method::ContainsKey => format!("v{base}.iter().any(|p|p.0==v{})", params[0]),
+            Method::Get if matches!(tree[*base].ty, Type::Map(..)) => format!(
+                "v{base}.iter().find(|p|p.0==v{}).map(|p|p.1.clone())",
+                params[0]
+            ),
             Method::Get => format!("get_at(&v{base},v{})", params[0]),
             Method::Slice => format!("slice(&v{base},v{}..v{},{loc})", params[0], params[1]),
             Method::ScalarCount => format!("v{base}.chars().count() as i64"),

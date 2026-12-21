@@ -1,23 +1,24 @@
-program    = lines { ( function | record ) lines } EOF ;
-function   = "fn" lines identifier lines "(" [ parameter { "," parameter } ] ")"
+program    = lines { ( function | record | enumeration ) lines } EOF ;
+function   = "fn" lines identifier [ parameters ] lines "(" [ parameter { "," parameter } ] ")"
              lines [ "->" lines (type | "Unit") lines ] block ;
 parameter  = identifier ":" type ;
-record     = "struct" identifier lines "{" lines parameter { ("," lines | newline lines) parameter } [","] lines "}" ;
-type       = "Int" | "Bool" | "String" | "Bytes" | "Range" | identifier
-           | "List" "<" type ">" | "[" type ";" integer "]"
+record     = "struct" identifier [ parameters ] lines "{" lines parameter { ("," lines | newline lines) parameter } [","] lines "}" ;
+type       = "Int" | "Bool" | "String" | "Bytes" | "Range" | identifier [ types ]
+           | ("List" | "Option" | "Set") "<" type ">"
+           | ("Result" | "Map") "<" type "," type ">" | "[" type ";" integer "]"
            | "(" type "," type { "," type } ")" ;
 block      = "{" lines [ statement { separator statement } [ separator ] ] "}" ;
 lines      = { newline } ;
 separator  = (";" | newline) lines ;
 statement  = ("let" | "var") identifier [ ":" type ] "=" lines expression
-           | place "=" lines expression | "print" "(" expression ")" | call
-           | place "." identifier arguments | block | branch
+           | place "=" lines expression | "print" "(" expression ")" | call [ "?" ]
+           | place "." identifier arguments | block | branch | match
            | "while" lines expression lines block
            | "for" identifier "in" lines expression lines block
            | "break" | "continue" | "return" [ expression ] ;
 place      = identifier { "[" expression "]" | "." (integer | identifier) } ;
 branch     = "if" lines expression lines block [ lines "else" lines (block | branch) ] ;
-call       = identifier arguments ;
+call       = identifier [ types ] arguments ;
 arguments  = "(" [ expression { "," expression } ] ")" ;
 expression = or [ ".." lines or ] ;
 or         = and { "||" lines and } ;
@@ -25,11 +26,11 @@ and        = comparison { "&&" lines comparison } ;
 comparison = sum [ ("==" | "!=" | "<" | ">" | "<=" | ">=") lines sum ] ;
 sum        = product { ("+" | "-") lines product } ;
 product    = atom { ("*" | "/" | "%") lines atom } ;
-atom       = ("-" | "!") lines atom | primary { "[" expression "]" | "." (integer | identifier [arguments]) } ;
+atom       = ("-" | "!") lines atom | primary { "?" | "[" expression "]" | "." (integer | identifier [arguments]) } ;
 primary    = integer | "true" | "false" | identifier | call | string | bytes
            | "(" expression { "," expression } ")"
            | "[" [expression { "," expression } [","]] "]"
-           | identifier "{" lines field { "," lines field } [","] lines "}" ;
+           | identifier [ types ] "{" lines field { "," lines field } [","] lines "}" ;
 field      = identifier ":" expression ;
 string     = '"' { character | escape } '"' ;
 bytes      = 'b"' { character | escape | '\x' hex hex } '"' ;
@@ -46,3 +47,9 @@ newline    = LF | CR LF ;
    Skip spaces, tabs and // comments through the next line end (exclusive).
    Skip newlines inside parentheses and brackets. A newline immediately
    following return ends the statement. *)
+parameters  = "<" identifier { "," identifier } ">" ;
+types       = "<" type { "," type } ">" ;
+enumeration = "enum" identifier lines "{" lines variant { ("," lines | newline lines) variant } [","] lines "}" ;
+variant     = identifier [ "(" type ")" ] ;
+match       = "match" expression lines "{" lines arm { "," lines arm } [","] lines "}" ;
+arm         = identifier [ "(" identifier ")" ] "=>" lines statement ;

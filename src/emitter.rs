@@ -9,12 +9,21 @@ use std::fmt::Write;
 use crate::emit_data::{self, rust_type};
 pub fn emit(program: &Program, source: &Source) -> String {
     let mut rust = String::from(include_str!("runtime.rs"));
+    rust.push_str("\nmod input {\n");
+    rust.push_str(include_str!("input.rs"));
+    rust.push_str("\n}\n");
     writeln!(rust, "const FILE: &str = {:?};", source.name).unwrap();
     writeln!(rust, "const CALL_LIMIT: usize = {CALL_LIMIT};").unwrap();
     writeln!(rust, "fn main() {{ start(|| f{}(1)); }}", program.main).unwrap();
     emit_data::layouts(&mut rust, &program.records);
     for f in &program.functions {
-        write!(rust, "fn f{}(depth: usize", f.name.0).unwrap();
+        write!(
+            rust,
+            "fn f{}{}(depth: usize",
+            f.name.0,
+            emit_data::parameters(f.arity)
+        )
+        .unwrap();
         for p in &f.params {
             write!(rust, ", local{}: {}", p.name.0, rust_type(&p.ty)).unwrap();
         }
@@ -51,6 +60,25 @@ fn block(rust: &mut String, source: &Source, body: &[Statement]) {
                 block(rust, source, yes);
                 rust.push_str("} else {\n");
                 block(rust, source, no);
+                rust.push_str("}\n");
+            }
+            Action::Match(arms) => {
+                rust.push_str("match ");
+                if matches!(stmt.tree.last().unwrap().ty, Type::Record(..)) {
+                    rust.push('*')
+                }
+                expression(rust, source, &stmt.tree);
+                rust.push_str(" {\n");
+                for arm in arms {
+                    let pattern = arm.tag.map_or_else(|| "_".into(), emit_data::variant);
+                    rust.push_str(&pattern);
+                    if let Some(id) = arm.binding {
+                        write!(rust, "(local{})", id.0).unwrap();
+                    }
+                    rust.push_str("=>{\n");
+                    block(rust, source, &arm.body);
+                    rust.push_str("},\n");
+                }
                 rust.push_str("}\n");
             }
             Action::For(name, _, inner) => {
@@ -111,9 +139,14 @@ fn expression(rust: &mut String, source: &Source, tree: &[TypedNode]) {
                     format!("v{a}.clone() + &v{b}")
                 }
                 Expr::Bin(op, a, b) => binary(op, a, b, line, column),
-                Expr::Call(id, ref args) => {
+                Expr::Call(id, ref args) | Expr::Apply(id, _, ref args) => {
                     // Argument trees have already emitted ordered temporaries.
-                    let mut call = format!("f{}(enter(depth, {line}, {column})", id.0);
+                    let types = if let Expr::Apply(_, types, _) = &node.expr {
+                        format!("::{}", emit_data::type_args(types))
+                    } else {
+                        String::new()
+                    };
+                    let mut call = format!("f{}{types}(enter(depth, {line}, {column})", id.0);
                     for arg in args {
                         write!(call, ", v{arg}.clone()").unwrap();
                     }
@@ -125,7 +158,10 @@ fn expression(rust: &mut String, source: &Source, tree: &[TypedNode]) {
             writeln!(rust, "let v{i}: {} = {expr};", rust_type(&node.ty)).unwrap();
             if matches!(
                 node.ty,
-                Type::Record(_)
+                Type::Record(..)
+                    | Type::Map(..)
+                    | Type::Set(_)
+                    | Type::Outcome(..)
                     | Type::List(_)
                     | Type::Tuple(_)
                     | Type::Array(_, _)

@@ -199,3 +199,106 @@ mod practical_data {
         assert_eq!(check(&nested).unwrap_err().code, "E102");
     }
 }
+
+#[cfg(test)]
+mod robust_types {
+    use super::*;
+    use crate::{
+        ast::{Action, Expr, Tag, Type},
+        token::Kind,
+    };
+
+    #[test]
+    fn question_and_arm_spans() {
+        let tokens = lexer::lex("a? =>").unwrap();
+        assert_eq!((tokens[1].kind, tokens[1].span.start), (Kind::Question, 1));
+        assert_eq!((tokens[2].kind, tokens[2].span.end), (Kind::FatArrow, 5));
+        let p = check(include_str!("../examples/divide.ulg")).unwrap();
+        let Action::Match(arms) = &p.functions[p.main].body[0].action else {
+            panic!()
+        };
+        assert_eq!(arms[0].tag, Some(Tag::Ok));
+        assert_eq!(arms[1].tag, Some(Tag::Err));
+        assert_ne!(arms[0].binding, arms[1].binding);
+    }
+
+    #[test]
+    fn question_binds_before_addition() {
+        let p = check("fn f(x:Option<Int>)->Option<Int>{return Some(x?+1)} fn main(){}").unwrap();
+        let tree = &p.functions[0].body[0].tree;
+        assert_eq!(tree[1].expr, Expr::Try(0));
+        assert_eq!(tree[1].ty, Type::Int);
+    }
+
+    #[test]
+    fn comparisons_are_not_generic_calls() {
+        check("fn main(){let a=1;let b=2;print(a < b && b > (a))}").unwrap();
+        check("fn f(x:Bool,y:Bool){} fn main(){let a=1;let b=2;f(a<b,b>(a))}").unwrap();
+    }
+
+    #[test]
+    fn generic_layout_tracks_indirection() {
+        check("struct Wrapper<T>{children:List<T>} struct Tree{next:Wrapper<Tree>} fn main(){}")
+            .unwrap();
+        for field in ["T", "Option<T>", "(T,Int)", "Result<Bool,T>"] {
+            let src=format!("struct Wrapper<T>{{child:{field}}} struct Tree{{next:Wrapper<Tree>}} fn main(){{}}");
+            assert_eq!(check(&src).unwrap_err().code, "E211");
+        }
+    }
+
+    #[test]
+    fn results_cannot_be_skipped_by_returns_or_propagation() {
+        for body in [
+            "while true{return Ok(2)}",
+            "for i in 0..2{return Ok(i)};match x{_=>return Ok(2)}",
+            r#"let n=parse_int("2")? + x?;return Ok(n) "#,
+        ] {
+            let src = format!(
+                r#"fn f()->Result<Int,String>{{let x=parse_int("1");{body}}} fn main(){{}}"#
+            );
+            assert_eq!(check(&src).unwrap_err().code, "E217");
+        }
+    }
+
+    #[test]
+    fn result_must_be_used_on_each_branch() {
+        let prefix = "fn f()->Result<Int,String>{return Ok(1)} fn main(){let x=f();";
+        for tail in [
+            "if false{match x{_=>print(1)}}}",
+            "if true{return};match x{_=>print(1)}}",
+            "while false{match x{_=>break}}}",
+        ] {
+            assert_eq!(check(&format!("{prefix}{tail}")).unwrap_err().code, "E217");
+        }
+        check(&format!(
+            "{prefix}if true{{match x{{_=>print(1)}}}}else{{match x{{_=>print(2)}}}}}}"
+        ))
+        .unwrap();
+    }
+
+    #[test]
+    fn type_errors_have_stable_codes() {
+        for (source, code) in [
+            ("fn main(){match Some(1){None=>print(1)}}", "E215"),
+            ("fn main(){let x=Some(1)?}", "E216"),
+            ("fn main(){read_line()}", "E217"),
+            ("fn f<T>(){} fn main(){f<Int,Bool>()}", "E218"),
+            ("fn main(){let s=Set<List<Int>>()}", "E219"),
+            (
+                "fn main(){let x:Option<Int>=None;match x{Some(v)=>print(v),None=>print(v)}}",
+                "E104",
+            ),
+        ] {
+            assert_eq!(check(source).unwrap_err().code, code, "{source}");
+        }
+    }
+
+    #[test]
+    fn truncated_match_and_generics() {
+        let text="enum State{Skip,Choice(Int)} fn id<T>(n:T)->T{return n} fn main(){match id<State>(Choice(1)){Choice(n)=>print(n),Skip=>print(0)}}";
+        for end in 0..text.len() {
+            assert!(check(&text[..end]).is_err());
+        }
+        check(text).unwrap();
+    }
+}

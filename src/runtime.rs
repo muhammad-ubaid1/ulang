@@ -141,3 +141,41 @@ fn limit<T: Depth>(value: &T, line: usize, col: usize) {
         trap(line, col, "R006 data nesting limit exceeded");
     }
 }
+
+impl<T: Depth, E: Depth> Depth for Result<T, E> {
+    fn fits(&self, n: usize) -> bool {
+        n > 0
+            && match self {
+                Ok(v) => v.fits(n - 1),
+                Err(e) => e.fits(n - 1),
+            }
+    }
+}
+
+fn map_insert<K: PartialEq, V>(rows: &mut Vec<Box<(K, V)>>, key: K, value: V) {
+    if let Some(row) = rows.iter_mut().find(|row| row.0 == key) {
+        row.1 = value;
+    } else {
+        rows.push(Box::new((key, value)));
+    }
+}
+fn map_remove<K: PartialEq, V>(rows: &mut Vec<Box<(K, V)>>, key: &K) -> Option<V> {
+    rows.iter()
+        .position(|row| &row.0 == key)
+        .map(|i| rows.remove(i).1)
+}
+fn set_insert<T: PartialEq>(items: &mut Vec<T>, value: T) -> bool {
+    if items.contains(&value) {
+        return false;
+    }
+    items.push(value);
+    true
+}
+fn set_remove<T: PartialEq>(items: &mut Vec<T>, value: &T) -> bool {
+    if let Some(i) = items.iter().position(|v| v == value) {
+        items.remove(i);
+        true
+    } else {
+        false
+    }
+}
