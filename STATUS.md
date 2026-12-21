@@ -1,72 +1,84 @@
-# ULang 0.1.0 — M3
+# ULang 0.1.0 — M4
 
-Implementation revision [e2044a9](https://github.com/muhammad-ubaid1/ulang/commit/e2044a9a476b1bc31a21e5a049440b0b5fe831b6)
-on `main`, based on `2fb390f`. See the [language reference](docs/spec.md),
-[rule coverage](docs/rules.md) and [examples](README.md#collections-and-records).
+Implementation [63a51cd](https://github.com/muhammad-ubaid1/ulang/commit/63a51cd5665ba4ea57d2221eb360acd529716c5a)
+on `main`, based on `b1956fa`. See the [specification](docs/spec.md#tagged-values),
+[rule coverage](docs/rules.md) and [tutorial](README.md#handling-errors).
 
 ## Delivered
 
-- UTF-8 String literals, escapes, concatenation, printing, exact equality,
-  scalar iteration and byte counts. Bytes accepts arbitrary octets and
-  checks the range of Int elements at runtime.
-- Homogeneous lists, fixed arrays, tuples, records, type annotations,
-  nested writes, structural equality and independent value copies. Reject
-  by-value record cycles. Recursive records can use List for indirection.
-- Half-open ranges, snapshot for loops, checked indexing, copy slices,
-  optional get and pop, push, insert, remove and clear. R004, R005 and R006
-  report invalid bounds, byte values and excessive nesting respectively.
-- Both engines now recheck a destination invalidated by right-side mutation
-  before checking the stored byte. A regression test pins that trap order.
-- Six programs demonstrate copying, binary search, matrix multiplication,
-  a stack, a circular queue and breadth-first graph traversal with indices.
-  M0–M2 commands, checked arithmetic, control flow and functions remain
-  available. The Cargo project, lockfile and original tests are unchanged.
+- Tagged enums, Option and Result constructors, exhaustive statement matches
+  and postfix `?`. The type checker rejects incompatible propagation,
+  unreachable or missing arms and discarded or unread direct Results.
+- Generic functions and records with explicit type arguments, symbolic
+  body checking and cycle detection through instantiated fields.
+- Map and Set with stable insertion order, snapshot iteration, typed keys
+  and independent copies. Map updates preserve position. Removal followed
+  by reinsertion appends.
+- Typed line, integer and boolean input. EOF, an empty line, invalid data
+  and I/O failure are separate outcomes. Added integer and boolean parsing,
+  fallible UTF-8 decoding and splitting strings on whitespace.
+- The interpreter and native backend support the same checked programs.
+  New examples cover [division](examples/divide.ulg), an
+  [index-based linked list](examples/linked_list.ulg) and a
+  [word-frequency counter](examples/word_frequency.ulg).
 
-Added `src/literal.rs`, `src/data.rs`, `src/values.rs` and `src/emit_data.rs`.
-Updated the AST, lexer, tokens, parser, resolver, checker, frontend,
-interpreter, emitter, runtime and module declarations under `src/`.
-Added `examples/{copy,binary_search,matrix,stack,circular_queue,graph}.ulg`,
-`tests/data.rs` and `tests/m3.py`. Updated `verify.py`, the grammar,
-specification, architecture, decisions, limitations, testing and rule
-documents, AGENTS.md, README.md and STATUS.md.
+New modules `src/tagged.rs` and `src/input.rs` contain type operations and
+input primitives. Updates under `src/` cover the AST, lexer, tokens, parser,
+resolver, type checker, data layout, frontend tests, interpreter, values,
+Rust emitters, runtime and module declarations. Added the three examples
+above and `tests/m4.py`. Updated `verify.py`, AGENTS.md, README.md, STATUS.md
+and the grammar, specification, architecture, decisions, limitations,
+testing and rule documents in `docs/`. The original integration tests,
+Cargo configuration, lockfile and LANGUAGE_PLAN.md are unchanged.
 
 ## Verification
 
-Cloud Linux x86_64 on Debian 13 with rustc and Cargo 1.100.1, GCC 14.2.0,
-GNU ld 2.44 and Python 3.12.14. The standard suite passed, including
-formatting, Clippy with warnings denied and the locked release build.
+Cloud Linux x86_64, Debian 13, rustc and Cargo 1.100.1, GCC 14.2.0,
+GNU ld 2.44 and Python 3.12.14. Formatting, Clippy with warnings denied
+and the locked release build passed.
 
-[GitHub Actions run 50906576273](https://github.com/muhammad-ubaid1/ulang/actions/runs/50906576273)
-passed on ubuntu-latest and windows-latest at `e2044a9`. Both job logs
-showed the same standard counts as Cloud Linux.
+[GitHub Actions run 50910510956](https://github.com/muhammad-ubaid1/ulang/actions/runs/50910510956)
+passed at `63a51cd` on ubuntu-latest and windows-latest. Both job logs
+showed the same standard suite counts as Cloud Linux.
 
 | Standard suite per platform | Passed | Failed | Skipped |
 |---|---:|---:|---:|
-| Debug Rust tests, unit / acceptance / original / control flow / data | 32 + 13 + 4 + 1 + 2 | 0 | 0 |
-| Release Rust tests, same breakdown | 32 + 13 + 4 + 1 + 2 | 0 | 0 |
+| Rust debug, unit / acceptance / original / control flow / data | 40 + 13 + 4 + 1 + 2 | 0 | 0 |
+| Rust release, same breakdown | 40 + 13 + 4 + 1 + 2 | 0 | 0 |
 | M2 groups, debug / release compiler | 13 + 13 | 0 | 0 |
 | M3 groups, debug / release compiler | 14 + 14 | 0 | 0 |
+| M4 groups, debug / release compiler | 15 + 15 | 0 | 0 |
 | Original independent oracle | 128 | 0 | 0 |
 | Arithmetic expressions / equivalent spellings / boundary traps | 160 + 160 + 7 | 0 | 0 |
 | Rejected mutations / byte inputs / parser fragments | 30 + 128 + 128 | 0 | 0 |
 | Standalone hello example | 1 | 0 | 0 |
 
-Counts describe cases or groups without multiplying by execution modes.
-Each M2 suite includes 36 rejections and 64 generated GCD / prime pairs.
-Each M3 suite includes the six examples, 38 rejected programs, nine traps
-and a generated batch of 100 insertions with random removals. Expected
-outputs are checked in the interpreter and standalone unoptimized and
-optimized programs. All five README snippets also passed interpret and run
-on Cloud Linux.
+Counts refer to groups or cases without multiplying by execution modes.
+Each M4 run includes 37 rejected builds with no executable, a separate
+exact diagnostic check and an 80-operation ordered map model. Cases
+compare hand-written expected results with interpretation and standalone
+unoptimized and optimized binaries. The eight README snippets and the
+invalid integer variant passed interpret and run on Cloud Linux. Omitting
+the Stop arm in the enum example produced E215 at the match subject.
 
-Cloud Linux also passed `sh verify.sh --extended` with zero failures and
-zero skips. The Rust suites, original oracle, seven boundary traps and
-standalone example had the same counts as above. The extended run covered
-1,600 arithmetic expressions and 1,600 equivalent variants, 30 mutations,
-1,280 byte inputs and 1,280 parser fragments. Each compiler passed all
-13 M2 groups with 640 GCD / prime pairs and all 14 M3 groups with 1,000
-insertions and random removals. Extended samples overlap the standard
-samples. Extended Windows coverage has not been observed.
+An additional Cloud Linux check with seed 44100 tried 100 invalid byte
+substitutions and 100 syntax mutations per M4 example. Both compiler
+profiles rejected all 600 inputs without a panic or timeout. These were
+check-only probes, separate from the standard suite.
+
+Regression checks cover comparisons that resemble generic calls, valid
+recursive types behind an indirect generic field, illegal by-value cycles
+and Result reads skipped by a branch, return or propagation.
+
+A clean Cloud Linux copy of the implementation also passed
+`sh verify.sh --extended` with zero failures and zero skips. The Rust
+suites, original oracle, seven boundary traps and standalone hello check
+had the same counts as above. The extended run covered 1,600 arithmetic
+expressions, 1,600 equivalent spellings, 30 mutations, 1,280 byte inputs
+and 1,280 parser fragments. Both compiler profiles passed all 13 M2,
+14 M3 and 15 M4 groups, including 640 GCD / prime pairs, 1,000 list
+insertions with random removals and 800 map operations per profile.
+Samples overlap the standard run. Extended Windows tests were not run.
 
 ## Reproduction
 
@@ -79,50 +91,52 @@ cargo fmt --all -- --check
 rustfmt --edition 2021 --check src/runtime.rs
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --locked --bin ulang robust_types
 cargo test --workspace --locked
 cargo test --workspace --release --locked
 cargo build --release --locked
 sh verify.sh
 sh verify.sh --extended
-cargo run --locked --bin ulang -- check examples/copy.ulg
-cargo run --locked --bin ulang -- interpret examples/copy.ulg
-cargo run --locked --bin ulang -- run examples/copy.ulg --release
-cargo run --locked --bin ulang -- build examples/copy.ulg -o target/copy --emit-rust target/copy.rs
-env -i ./target/copy
-file target/copy
-target/release/ulang run examples/matrix.ulg --release
+cargo run --locked --bin ulang -- check examples/divide.ulg
+cargo run --locked --bin ulang -- interpret examples/divide.ulg
+cargo run --locked --bin ulang -- run examples/divide.ulg --release
+cargo run --locked --bin ulang -- build examples/divide.ulg -o target/divide --emit-rust target/divide.rs
+env -i ./target/divide
+file target/divide
+printf 'red blue red\n' | target/release/ulang run examples/word_frequency.ulg --release
+target/release/ulang run examples/linked_list.ulg --release
 ```
 
-Check returned 0 without program output. Interpretation, optimized run and
-the standalone Linux x86-64 ELF returned 0 and printed the exact required
-output with a final LF.
+Check returned 0 with no program output. Interpretation, optimized native
+run and the standalone Linux x86-64 ELF each returned 0 with stdout
+`5\n` and empty program stderr. The two error fixtures printed
+`zero divisor\n` and `overflow\n`. The word counter printed
+`red\n2\nblue\n1\n`. The linked list printed `Sam\nLin\nAda\n`.
 
-```text
-10
-99
-```
-
-The optimized matrix program printed 58, 64, 139 and 154 on separate lines.
-An offline installation from a clean Git archive of `e2044a9` in a directory
-with spaces used the following commands. The compiler reported `ulang 0.1.0`.
-The executable printed 0, 1, 2, 3 and 4 on separate lines.
+A clean Git archive of `63a51cd` installed offline under a path containing
+spaces. The installed compiler reported `ulang 0.1.0`. Its optimized
+standalone word counter repeated the expected counts, reported
+`invalid UTF-8` for an invalid byte and produced no output on immediate EOF.
 
 ```sh
 cargo install --locked --offline --path . --root "$PWD/installed"
 installed/bin/ulang --version
-installed/bin/ulang build examples/graph.ulg -o graph --release
-env -i ./graph
+installed/bin/ulang build examples/word_frequency.ulg -o words --release
+printf 'red blue red\n' | env -i ./words
+printf '\377\n' | env -i ./words
+env -i ./words </dev/null
 ```
 
 ## Limits and next task
 
-Deep copies and depth checks can make repeated indexing quadratic. The
-compiler supports one file and a conservative return analysis. Programs
-can exhaust resources or loop indefinitely. Limits include 64 active calls,
-12 tuple fields and 96 levels of runtime data. See [limitations](docs/limitations.md).
+Match patterns are flat. Type arguments are explicit. Maps and sets
+use linear scans. Reads and assignments can copy entire nested values.
+Input buffers a whole line. The compiler accepts one source file.
+See [limitations](docs/limitations.md) for bounds and known costs.
 
-**M4 is next.** First specify and test the plan's `divide` example with
-`Result<Int, String>` and exhaustive matching, including zero and MIN / -1.
-Tagged enums, general Option and Result, fallible UTF-8 decoding, match,
-error propagation, generics, Map, Set and typed input remain pending.
-Modules, additional tooling and release validation follow in M5 and M6.
+**M5 is next.** Specify local module and manifest resolution first.
+Add failing fixtures for a multi-file word counter, duplicate exports,
+import cycles, paths with spaces and escapes through parent paths or
+symlinks. Implement resolution before adding the remaining M5 numeric
+types, conversions, const, library APIs, project tools and JSON diagnostics.
+Release validation and benchmarks remain in M6.

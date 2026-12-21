@@ -1,10 +1,12 @@
 # ULang
 
 ULang is a statically typed programming language created by **Muhammad Ubaid**.
-The M3 compiler supports typed functions, recursion, branches, loops, checked
+The M4 compiler supports typed functions, recursion, branches, loops, checked
 64-bit integers, booleans, UTF-8 strings, bytes, lists, fixed arrays, tuples
-and records. Use the interpreter to try a program or compile a standalone
-native executable for your host.
+and records. It also includes generic functions and records, enums, Option,
+Result, pattern matching, ordered maps and sets, and typed input. Use the
+interpreter to try a program or compile a standalone native executable for
+your host.
 
 Try [examples/hello.ulg](examples/hello.ulg).
 
@@ -172,6 +174,95 @@ for indexing, optional lookups, slices and Unicode scalar iteration.
 | [Stack](examples/stack.ulg) | Push, pop and empty detection | 3, 2, 1, true |
 | [Circular queue](examples/circular_queue.ulg) | Record fields, wraparound and tuple returns | 1, 2, 3, 4, -1 |
 | [Graph traversal](examples/graph.ulg) | Breadth-first search using list indices | 0, 1, 2, 3, 4 |
+
+## Handling errors
+
+`parse_int` returns either an integer or a message. Match the two cases
+explicitly. Save this example as `parse.ulg` and try `ulang run parse.ulg`.
+
+```rust
+fn main() {
+    match parse_int("42") {
+        Ok(n) => print(n + 1),
+        Err(message) => print(message),
+    }
+}
+```
+
+It prints `43`. Change the input to `"forty"` to see `invalid Int`.
+[Checked division](examples/divide.ulg) shows how to return a Result from
+your own function. It prints `5` for 20 divided by 4 and handles both
+division by zero and signed overflow before performing division.
+
+The [word counter](examples/word_frequency.ulg) uses `read_line()?` to
+propagate input errors. It counts words in a `Map<String, Int>` and prints
+each word and count in first-seen order. Run it from the repository root
+after following the build instructions above.
+
+**Linux**
+
+```sh
+printf 'red blue red\n' | ./target/release/ulang run examples/word_frequency.ulg --release
+```
+
+**Windows PowerShell**
+
+```powershell
+'red blue red' | .\target\release\ulang.exe run examples\word_frequency.ulg --release
+```
+
+Expected output
+
+```text
+red
+2
+blue
+1
+```
+
+The [linked list](examples/linked_list.ulg) uses generic nodes and
+`Option<Int>` links. Run `ulang run examples/linked_list.ulg` to follow
+the indices from the head and print Sam, Lin and Ada on separate lines.
+See [Tagged values](docs/spec.md#tagged-values) for match syntax and
+the rules for error propagation.
+
+## Reusing a function across types
+
+Type parameters go in angle brackets on both the declaration and the
+call. A generic function can use the operations available for every
+value, including copying and equality.
+
+```rust
+fn twice<T>(value: T) -> List<T> {
+    return [value, value]
+}
+
+fn main() {
+    let words = twice<String>("hi")
+    print(words[1])
+    let numbers = twice<Int>(21)
+    print(numbers[0] + numbers[1])
+}
+```
+
+This prints `hi` and `42`. To represent alternatives, declare an enum
+and match each variant. A payload binding is visible only inside its arm.
+
+```rust
+enum Event { Count(Int), Stop }
+
+fn main() {
+    for event in [Count(2), Stop] {
+        match event {
+            Count(n) => print(n),
+            Stop => print("done"),
+        }
+    }
+}
+```
+
+This prints `2` and `done`. Removing the Stop arm produces a missing-case
+diagnostic during `ulang check`.
 
 ## Development
 

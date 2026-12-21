@@ -1,12 +1,25 @@
 # Limits and portability
 
-- One file with top-level functions and records. No imports, packages,
-  typed input, user generics, enums, pattern matching, Map or Set yet.
-  Only get and pop produce optional values. General Option, Result and
-  explicit fallible UTF-8 decoding are pending. Strings have scalar
-  iteration without normalization or grapheme segmentation.
+- A program is one file. Modules, package resolution, file APIs and
+  formatting tools are pending. Strings iterate by Unicode scalar without
+  normalization or grapheme segmentation.
+- Match is a statement. Patterns cover a single variant with zero or one
+  binding, or a wildcard. There are no guards, nested patterns or generic
+  user enums. Variants occupy a shared namespace.
+- Functions and records require explicit type arguments. There is no
+  specialization or type argument inference. When instantiating a user
+  generic inside a generic declaration, use closed types or bare type
+  parameters. Keys must be concrete Int, Bool or String types.
+- Result locals must be immutable. Direct Result bindings must be read
+  on each control-flow path. The analysis treats both branches as possible
+  and stops at possible propagation. It does not prove how code uses a
+  payload stored in an aggregate or passed through a type parameter.
+- Map and Set use ordered vectors. Lookups and removals scan linearly.
+  Whole input lines are buffered before UTF-8 validation. A very large
+  line can exhaust memory. EOF is distinct from an empty line.
 - Tuples have 2–12 positions. Types are limited to 24 levels and 512
-  nodes, with record names counted as leaves. By-value record layouts
+  nodes, counting type arguments. Layout analysis caches at most 4,096
+  instantiated layouts. By-value record and enum layouts
   and mutation paths have separate limits of 32. Runtime data may have
   up to 96 levels including leaves. Deeper values trap with R006.
 - Copying and dropping a collection can take time proportional to the
@@ -24,7 +37,7 @@
   general loop invariants. User programs may loop forever. There is no
   automatic execution timeout outside the test harness.
 - 128 KiB of UTF-8 source, 8,192 tokens including newline tokens and EOF,
-  32 nested blocks including the function body and 96 active Pratt calls. Input reading stops after 131,073 bytes.
+  32 nested blocks including the function body and 96 active Pratt calls. Source reading stops after 131,073 bytes.
   Generated code is bounded by these limits and one temporary per tree node.
   Large expressions can still cost substantial rustc time and memory.
 - The first error stops the frontend. Columns count Unicode scalars, so

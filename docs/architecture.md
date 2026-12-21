@@ -81,3 +81,30 @@ logical result can itself control another shortcut.
   walk the original root again using the saved indices. Bounds are checked
   again because the right side can remove elements. A depth check on the
   updated root also catches excessive nesting introduced through a field.
+
+## M4 types and control flow
+
+1. The lexer distinguishes `=>`, `=` and `?`. The parser reads declarations,
+   explicit type applications and statement arms. The resolver assigns
+   each user variant a type ID and a member slot. Each match payload gets
+   a fresh local visible only in that arm.
+2. `tagged.rs` checks type arguments, substitutes positional parameters
+   and defines the cases of a tagged type. `data.rs` checks instantiated
+   layouts, following by-value edges and stopping at indirect collections.
+   A cached layout under construction indicates a cycle on a repeated visit.
+3. `typecheck.rs` checks generic bodies symbolically. A match starts with
+   all possible tags. Each arm removes one or, for the wildcard, all
+   remaining tags. Branch exits determine whether control can continue.
+   A backward pass intersects guaranteed reads across branches to catch
+   unused Result bindings. A possible early exit discards later reads.
+4. The interpreter stores a tag and an optional owned payload. Evaluating
+   `?` can finish the current function with a language error or absence.
+   This path is separate from traps and host errors. The emitter generates
+   Rust enums, Option, Result, match and `?` with hygienic identifiers.
+   Rust instantiates generic functions with explicit types.
+5. Each engine implements ordered collection operations separately.
+   Maps hold key/value tuples and sets hold distinct elements. Both reuse
+   M3 snapshot iteration. `input.rs` is the small shared standard library
+   for reading lines, parsing primitives and validating UTF-8. The emitter
+   embeds it in standalone binaries. Black-box tests provide independent
+   expected results for these shared primitives.

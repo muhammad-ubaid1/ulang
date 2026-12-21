@@ -107,3 +107,27 @@ Seed 30303 generates 100 list insertions with random removals. Python lists
 supply the expected sequence of removed values and final contents. Extended
 mode runs ten batches of 100 insertions. Reproduce the inputs using the
 same seed and mode in `test_generated_lists`.
+
+## M4 checks
+
+Run `cargo test --locked --bin ulang robust_types` for the focused Rust
+tests. They check token spans, typed tree structure, exhaustiveness,
+Result use across branches, layout cycles, generic parsing, truncations
+and the diagnostic codes E215 through E219.
+
+After building the compiler, run `python3 tests/m4.py target/release/ulang`.
+The standard verification command runs all 15 groups with both compiler
+profiles. Each subprocess has a 60-second timeout and each M4 suite gets
+ten minutes. The suite fails on zero discovered tests or any skip.
+
+- Test the plan's division program with 20 / 4, 1 / 0 and MIN / -1.
+  Check option links, word counts, payload scope, generic copies, early
+  propagation and skipped side effects. Compare exact process results for
+  the interpreter and directly executed unoptimized and optimized binaries.
+- Pipe raw bytes to exercise CRLF, empty lines, EOF, signed boundaries,
+  invalid UTF-8 and conversion failures. Test the CLI run path separately
+  with a pipe. Check 37 invalid builds for rejection and absent executables.
+  An additional check pins the complete unused-Result diagnostic.
+- Seed 40404 generates 80 ordered map inserts and removals. An independent
+  Python dictionary gives the expected final key and value sequence.
+  With `--extended` the suite runs ten batches of 80 operations.

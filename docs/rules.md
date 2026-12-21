@@ -1,4 +1,4 @@
-# M0 through M3 rule coverage
+# M0 through M4 rule coverage
 
 Sections refer to [the language reference](spec.md). Examples inside main
 omit the enclosing function. Test filenames without a prefix live in
@@ -47,4 +47,17 @@ rejection before execution.
 | LAYOUT-01 | M3 | Tuples and records | `struct Tree{children:List<Tree>}` | direct and indirect by-value cycles, R006 | src/front.rs, m3.py | Verified | Verified |
 | ORDER-02 | M3 | Practical data | indexed assignment with calls | saved indices, invalidation before byte check | m3.py | Verified | Verified |
 | ALGO-02 | M3 | Practical data | search, matrix, stack, queue, graph | absent key, empty pop, wraparound, cycles | data.rs, m3.py | Verified | Verified |
-| RESULT-01 | M4 | Planned | checked division with Result | zero divisor and MIN / -1 | pending | Planned | Planned |
+| RESULT-01 | M4 | Tagged values | checked division returning Ok(5) | zero divisor, MIN / -1 | m4.py | Verified | Verified |
+| RESULT-02 | M4 | Tagged values | match a bound Result | discarded call, unused variable, skipped read after early exit | src/front.rs, m4.py | Verified | Verified |
+| ENUM-01 | M4 | Tagged values | bare, string and tuple payloads | duplicate tag, illegal cycle | m4.py | Verified | Verified |
+| MATCH-01 | M4 | Tagged values | exhaustive arms, final wildcard | missing, foreign, repeated or unreachable arm | src/front.rs, m4.py | Verified | Verified |
+| MATCH-02 | M4 | Tagged values | return in all match arms | out-of-scope binding, payload mutation, incomplete return | m4.py | Verified | Verified |
+| TRY-01 | M4 | Tagged values | propagate Err or None with `?` | incompatible error type, skipped operand or call | src/front.rs, m4.py | Verified | Verified |
+| GENERIC-01 | M4 | Generic declarations | `id<String>("text")` and generic Pair | wrong arity, wrong argument or return type | m4.py | Verified | Verified |
+| GENERIC-02 | M4 | Generic declarations | recursive tree through generic List field | by-value cycle through generic field or Option | src/front.rs, m4.py | Verified | Verified |
+| MAP-01 | M4 | Ordered collections | count words with `Map<String,Int>` | overwrite, reinsert, clear during iteration, invalid keys | m4.py | Verified | Verified |
+| SET-01 | M4 | Ordered collections | `Set<Int>()` with insert and remove | duplicates, mutation during iteration, invalid type | m4.py | Verified | Verified |
+| INPUT-01 | M4 | Typed input | read integer and boolean lines | EOF, empty line, CRLF, invalid UTF-8, Int overflow | m4.py | Verified | Verified |
+| INPUT-02 | M4 | Typed input | parse signed text and decode UTF-8 | invalid Bool, invalid bytes, unused Result diagnostic | m4.py | Verified | Verified |
+| ALGO-03 | M4 | Tagged values | indexed generic linked list | end at None, absent first element | m4.py | Verified | Verified |
+| MODULE-01 | M5 | Planned | multi-file word count | cycles, duplicate exports and paths outside the root | pending | Planned | Planned |

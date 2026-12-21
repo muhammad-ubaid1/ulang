@@ -52,3 +52,24 @@ locations after the existing location and code prefix.
   counts are separate. Keep arbitrary byte input in Bytes until a fallible
   decoding API is available. Provide optional lookup and pop operations now,
   leaving general tagged values and pattern matching for M4.
+
+## M4
+
+- Require exhaustive statement matches. One binding per arm keeps payload
+  scope and return analysis simple. A tuple carries multiple values.
+  The wildcard is explicit and must cover at least one remaining case.
+- Keep recoverable failures in Result values. Reject discarded Results
+  and require direct bindings to be used on every branch. Callers can
+  handle a failure or return it immediately with `?`. Ordinary integer
+  division retains the existing trap behavior.
+- Type check one generic body using symbolic type parameters. Explicit
+  arguments avoid ambiguous inference with empty literals and constructors.
+  Limiting parameter substitution prevents infinitely growing recursive
+  instantiations. Native code uses Rust generics and owned values.
+- Use insertion-ordered vectors for Map and Set. A hash table plus a
+  separate ordering index would complicate deletion and copying. Linear
+  scans are a known cost. The sequential Python model checks reinsert order.
+- Use `Result<Option<T>, String>` for line-based reads. This distinguishes
+  EOF, an empty line and failure while allowing `?` before matching on
+  presence. The standard library shares conversion primitives across
+  engines, so independent byte fixtures cover malformed inputs.
