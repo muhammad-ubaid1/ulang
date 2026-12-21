@@ -1,5 +1,5 @@
 use crate::{
-    ast::{Action, Block, Expr, Function, Node, Parameter, Program, Statement},
+    ast::{Action, Block, Expr, Function, Method, Node, Parameter, Program, Statement},
     diagnostic::{Error, Result},
     span::Span,
 };
@@ -59,6 +59,7 @@ pub fn resolve(program: Program<&str>) -> Result<Program<Symbol>> {
     Ok(Program {
         functions,
         main: program.main,
+        records: program.records,
     })
 }
 impl<'s> Scope<'_, 's> {
@@ -91,6 +92,29 @@ impl<'s> Scope<'_, 's> {
             Expr::Not(x) => Expr::Not(x),
             Expr::Bin(op, x, y) => Expr::Bin(op, x, y),
             Expr::Read(name) => Expr::Read(self.lookup(name, span)?.id),
+            Expr::Text(text) => Expr::Text(text),
+            Expr::Bytes(bytes) => Expr::Bytes(bytes),
+            Expr::List(v) => Expr::List(v),
+            Expr::Tuple(v) => Expr::Tuple(v),
+            Expr::Index(a, b) => Expr::Index(a, b),
+            Expr::Field(a, b) => Expr::Field(a, b),
+            Expr::Record(a, b) => Expr::Record(a, b),
+            Expr::Store(a, b) => Expr::Store(a, b),
+            Expr::Method(m, a, b) => Expr::Method(m, a, b),
+            Expr::Call(name, args)
+                if !self.functions.contains_key(name)
+                    && matches!(name, "len" | "Bytes" | "byte_len" | "scalar_count") =>
+            {
+                if args.len() != 1 {
+                    return Err(Error::at(span, "E208", "expected 1 argument"));
+                }
+                let method = if name == "Bytes" {
+                    Method::AsBytes
+                } else {
+                    Method::parse(name).unwrap()
+                };
+                Expr::Method(method, args[0], vec![])
+            }
             Expr::Call(name, args) => {
                 let &(id, _) = self.functions.get(name).ok_or_else(|| {
                     Error::at(
@@ -118,12 +142,14 @@ impl<'s> Scope<'_, 's> {
                     name,
                     span,
                     mutable,
+                    annotation,
                 } => {
                     introduced.push(name);
                     Action::Bind {
                         name: self.declare(name, span, mutable)?,
                         span,
                         mutable,
+                        annotation,
                     }
                 }
                 Action::Assign(name) => {
@@ -146,6 +172,12 @@ impl<'s> Scope<'_, 's> {
                 Action::Continue => Action::Continue,
                 Action::Block(b) => Action::Block(self.block(b)?),
                 Action::If(a, b) => Action::If(self.block(a)?, self.block(b)?),
+                Action::For(name, span, body) => {
+                    let id = self.declare(name, span, false)?;
+                    let body = self.block(body)?;
+                    self.locals.remove(name);
+                    Action::For(id, span, body)
+                }
                 Action::While(b) => Action::While(self.block(b)?),
             };
             resolved.push(Statement { action, tree, span });

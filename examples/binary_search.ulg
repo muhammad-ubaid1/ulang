@@ -1,0 +1,18 @@
+fn binary_search(values: List<Int>, key: Int) -> Int {
+    var lo = 0
+    var hi = values.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if values[mid] == key { return mid }
+        if values[mid] < key { lo = mid + 1 }
+        else { hi = mid }
+    }
+    return -1
+}
+
+fn main() {
+    let numbers = [2, 4, 7, 11, 18]
+    print(binary_search(numbers, 11))
+    print(binary_search(numbers, 5))
+    print(binary_search([], 3))
+}

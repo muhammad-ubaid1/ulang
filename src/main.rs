@@ -1,12 +1,15 @@
 #![forbid(unsafe_code)]
 mod ast;
 mod cli;
+mod data;
 mod diagnostic;
+mod emit_data;
 mod emitter;
 mod front;
 mod interpreter;
 mod ir;
 mod lexer;
+mod literal;
 mod native;
 mod parser;
 mod resolver;
@@ -14,6 +17,7 @@ mod source;
 mod span;
 mod token;
 mod typecheck;
+mod values;
 
 fn main() -> std::process::ExitCode {
     let code =

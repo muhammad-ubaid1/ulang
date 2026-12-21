@@ -36,6 +36,21 @@ pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
                 continue;
             }
             '\n' => Kind::Newline,
+            '"' => {
+                size = crate::literal::quoted_len(tail, start)?;
+                Kind::Text
+            }
+            'b' if tail.starts_with("b\"") => {
+                size = 1 + crate::literal::quoted_len(&tail[1..], start + 1)?;
+                Kind::Bytes
+            }
+            '[' => Kind::Bracket,
+            ']' => Kind::EndBracket,
+            '.' if tail.starts_with("..") => {
+                size = 2;
+                Kind::Range
+            }
+            '.' => Kind::Dot,
             'a'..='z' | 'A'..='Z' | '_' | '0'..='9' => {
                 size = tail
                     .bytes()
@@ -159,4 +174,14 @@ fn function_and_logic_tokens() {
         assert_eq!(tokens[index].text, text);
         assert_eq!(tokens[index].span, Span::new(offset, offset + 2));
     }
+}
+
+#[test]
+fn bracket_range_dot_and_quoted_comment() {
+    let tokens = lex(r#"["π//",b"A"][0..1].len()"#).unwrap();
+    assert_eq!(tokens[1].span, Span::new(1, 7));
+    assert_eq!(tokens[1].kind, Kind::Text);
+    assert_eq!(tokens[3].kind, Kind::Bytes);
+    assert_eq!(tokens[7].kind, Kind::Range);
+    assert_eq!(tokens[10].kind, Kind::Dot);
 }

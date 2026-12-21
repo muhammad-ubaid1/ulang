@@ -6,24 +6,19 @@ use crate::{
 };
 use std::fmt::Write;
 
-fn rust_type(ty: Type) -> &'static str {
-    match ty {
-        Type::Int => "i64",
-        Type::Bool => "bool",
-        Type::Unit => "()",
-    }
-}
+use crate::emit_data::{self, rust_type};
 pub fn emit(program: &Program, source: &Source) -> String {
     let mut rust = String::from(include_str!("runtime.rs"));
     writeln!(rust, "const FILE: &str = {:?};", source.name).unwrap();
     writeln!(rust, "const CALL_LIMIT: usize = {CALL_LIMIT};").unwrap();
     writeln!(rust, "fn main() {{ start(|| f{}(1)); }}", program.main).unwrap();
+    emit_data::layouts(&mut rust, &program.records);
     for f in &program.functions {
         write!(rust, "fn f{}(depth: usize", f.name.0).unwrap();
         for p in &f.params {
-            write!(rust, ", local{}: {}", p.name.0, rust_type(p.ty)).unwrap();
+            write!(rust, ", local{}: {}", p.name.0, rust_type(&p.ty)).unwrap();
         }
-        writeln!(rust, ") -> {} {{", rust_type(f.result)).unwrap();
+        writeln!(rust, ") -> {} {{", rust_type(&f.result)).unwrap();
         block(&mut rust, source, &f.body);
         rust.push_str("}\n");
     }
@@ -56,6 +51,16 @@ fn block(rust: &mut String, source: &Source, body: &[Statement]) {
                 block(rust, source, yes);
                 rust.push_str("} else {\n");
                 block(rust, source, no);
+                rust.push_str("}\n");
+            }
+            Action::For(name, _, inner) => {
+                write!(rust, "for local{} in ", name.0).unwrap();
+                expression(rust, source, &stmt.tree);
+                if stmt.tree.last().unwrap().ty == Type::Text {
+                    rust.push_str(".chars().map(|c|c.to_string())");
+                }
+                rust.push_str(" {\n");
+                block(rust, source, inner);
                 rust.push_str("}\n");
             }
             Action::While(inner) => {
@@ -99,21 +104,35 @@ fn expression(rust: &mut String, source: &Source, tree: &[TypedNode]) {
             let expr = match node.expr {
                 Expr::Int(n) => format!("{n}i64"),
                 Expr::Bool(b) => b.to_string(),
-                Expr::Read(id) => format!("local{}", id.0),
+                Expr::Read(id) => format!("local{}.clone()", id.0),
                 Expr::Neg(a) => format!("checked(v{a}.checked_neg(), {line}, {column})"),
                 Expr::Not(a) => format!("!v{a}"),
+                Expr::Bin(Binary::Add, a, b) if node.ty == Type::Text => {
+                    format!("v{a}.clone() + &v{b}")
+                }
                 Expr::Bin(op, a, b) => binary(op, a, b, line, column),
                 Expr::Call(id, ref args) => {
                     // Argument trees have already emitted ordered temporaries.
                     let mut call = format!("f{}(enter(depth, {line}, {column})", id.0);
                     for arg in args {
-                        write!(call, ", v{arg}").unwrap();
+                        write!(call, ", v{arg}.clone()").unwrap();
                     }
                     call.push(')');
                     call
                 }
+                _ => emit_data::emit(tree, i, line, column),
             };
-            writeln!(rust, "let v{i}: {} = {expr};", rust_type(node.ty)).unwrap();
+            writeln!(rust, "let v{i}: {} = {expr};", rust_type(&node.ty)).unwrap();
+            if matches!(
+                node.ty,
+                Type::Record(_)
+                    | Type::List(_)
+                    | Type::Tuple(_)
+                    | Type::Array(_, _)
+                    | Type::Optional(_)
+            ) {
+                writeln!(rust, "limit(&v{i},{line},{column});").unwrap();
+            }
         }
         if let Some(end) = node.shortcut {
             let op = if matches!(tree[end].expr, Expr::Bin(Binary::And, _, _)) {
@@ -130,6 +149,7 @@ fn binary(op: Binary, a: usize, b: usize, line: usize, column: usize) -> String 
     use Binary::*;
     let method = match op {
         And | Or => unreachable!("short-circuit block"),
+        Range => return format!("v{a}..v{b}"),
         Add => "add",
         Sub => "sub",
         Mul => "mul",

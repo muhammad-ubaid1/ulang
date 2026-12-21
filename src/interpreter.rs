@@ -6,26 +6,7 @@ use crate::{
 };
 use std::io::Write;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Value {
-    Unit,
-    Int(i64),
-    Bool(bool),
-}
-impl Value {
-    fn int(self) -> i128 {
-        match self {
-            Value::Int(n) => i128::from(n),
-            _ => unreachable!("type checked Int"),
-        }
-    }
-}
-#[derive(Debug, PartialEq, Eq)]
-enum Trap {
-    Overflow,
-    Zero,
-    Depth,
-}
+use crate::values::{self, Trap, Value};
 fn narrow(n: i128) -> Result<Value, Trap> {
     i64::try_from(n).map(Value::Int).map_err(|_| Trap::Overflow)
 }
@@ -37,7 +18,13 @@ fn binary(op: Binary, left: Value, right: Value) -> Result<Value, Trap> {
     if op == Ne {
         return Ok(Value::Bool(left != right));
     }
-    let (x, y) = (left.int(), right.int());
+    if let (Add, Value::Text(a), Value::Text(b)) = (op, &left, &right) {
+        return Ok(Value::Text(format!("{a}{b}")));
+    }
+    if op == Range {
+        return Ok(Value::Range(left.int(), right.int()));
+    }
+    let (x, y) = (i128::from(left.int()), i128::from(right.int()));
     // Every arithmetic result on two i64 inputs fits i128, including MIN / -1.
     match op {
         Add => narrow(x + y),
@@ -51,13 +38,16 @@ fn binary(op: Binary, left: Value, right: Value) -> Result<Value, Trap> {
         Le => Ok(Value::Bool(x <= y)),
         Gt => Ok(Value::Bool(x > y)),
         Ge => Ok(Value::Bool(x >= y)),
-        Eq | Ne | And | Or => unreachable!(),
+        Eq | Ne | And | Or | Range => unreachable!(),
     }
 }
 fn trap_message(source: &Source, span: Span, trap: Trap) -> String {
     let reason = match trap {
         Trap::Overflow => "R001 overflow",
         Trap::Zero => "R002 zero divisor",
+        Trap::Bounds => "R004 index out of bounds",
+        Trap::Byte => "R005 byte out of range",
+        Trap::Nesting => "R006 data nesting limit exceeded",
         Trap::Depth => "R003 call depth limit exceeded",
     };
     format!("{} {reason}", source.location(span.start))
@@ -107,6 +97,20 @@ impl<W: Write> Interpreter<'_, W> {
                 continue;
             }
             let value = self.evaluate(&stmt.tree, locals, depth)?;
+            if let Action::For(name, _, body) = &stmt.action {
+                if name.0 >= locals.len() {
+                    locals.resize(name.0 + 1, Value::Unit);
+                }
+                for item in value.snapshot() {
+                    locals[name.0] = item;
+                    match self.block(body, locals, depth)? {
+                        Control::Next | Control::Continue => continue,
+                        Control::Break => break,
+                        flow @ Control::Return(_) => return Ok(flow),
+                    }
+                }
+                continue;
+            }
             let nested = match &stmt.action {
                 Action::Bind { name, .. } => {
                     // IDs in untaken branches may leave holes in the frame.
@@ -124,7 +128,8 @@ impl<W: Write> Interpreter<'_, W> {
                     match value {
                         Value::Int(n) => writeln!(self.output, "{n}"),
                         Value::Bool(b) => writeln!(self.output, "{b}"),
-                        Value::Unit => unreachable!("checked print"),
+                        Value::Text(text) => writeln!(self.output, "{text}"),
+                        _ => unreachable!("checked print"),
                     }
                     .map_err(host)?;
                     continue;
@@ -141,7 +146,7 @@ impl<W: Write> Interpreter<'_, W> {
                 Action::Break => return Ok(Control::Break),
                 Action::Continue => return Ok(Control::Continue),
                 Action::Return => return Ok(Control::Return(value)),
-                Action::While(_) => unreachable!("handled above"),
+                Action::While(_) | Action::For(..) => unreachable!("handled above"),
             };
             match self.block(nested, locals, depth)? {
                 Control::Next => (),
@@ -150,7 +155,12 @@ impl<W: Write> Interpreter<'_, W> {
         }
         Ok(Control::Next)
     }
-    fn evaluate(&mut self, tree: &[TypedNode], locals: &[Value], depth: usize) -> Execution<Value> {
+    fn evaluate(
+        &mut self,
+        tree: &[TypedNode],
+        locals: &mut [Value],
+        depth: usize,
+    ) -> Execution<Value> {
         if tree.is_empty() {
             return Ok(Value::Unit);
         }
@@ -161,22 +171,23 @@ impl<W: Write> Interpreter<'_, W> {
             let result = match node.expr {
                 Expr::Int(n) => Ok(Value::Int(n)),
                 Expr::Bool(b) => Ok(Value::Bool(b)),
-                Expr::Read(id) => Ok(locals[id.0]),
-                Expr::Neg(id) => narrow(-values[id].int()),
+                Expr::Read(id) => Ok(locals[id.0].clone()),
+                Expr::Neg(id) => narrow(-i128::from(values[id].int())),
                 Expr::Not(id) => Ok(Value::Bool(values[id] == Value::Bool(false))),
                 Expr::Call(id, ref args) => {
                     if depth >= CALL_LIMIT {
                         Err(Trap::Depth)
                     } else {
-                        let args = args.iter().map(|&a| values[a]).collect();
+                        let args = args.iter().map(|&a| values[a].clone()).collect();
                         Ok(self.call(id.0, args, depth + 1)?)
                     }
                 }
-                Expr::Bin(Binary::And | Binary::Or, _, b) => Ok(values[b]),
-                Expr::Bin(op, a, b) => binary(op, values[a], values[b]),
+                Expr::Bin(Binary::And | Binary::Or, _, b) => Ok(values[b].clone()),
+                Expr::Bin(op, a, b) => binary(op, values[a].clone(), values[b].clone()),
+                _ => values::evaluate(tree, i, &values, locals),
             };
             let value = result.map_err(|trap| (3, trap_message(self.source, node.span, trap)))?;
-            values[i] = value;
+            values[i] = value.clone();
             // A skipped operator may itself be the left operand of another one.
             while let Some(end) = tree[i].shortcut {
                 let skip = match tree[end].expr {
@@ -188,11 +199,11 @@ impl<W: Write> Interpreter<'_, W> {
                     break;
                 }
                 i = end;
-                values[i] = value;
+                values[i] = value.clone();
             }
             i += 1;
         }
-        Ok(values[tree.len() - 1])
+        Ok(values.pop().unwrap())
     }
 }
 

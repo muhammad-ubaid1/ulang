@@ -1,0 +1,17 @@
+fn main() {
+    // Breadth-first traversal of a directed graph with a cycle.
+    let edges: List<List<Int>> = [[1, 2], [3], [0, 3, 4], [4], []]
+    var visited = [true, false, false, false, false]
+    var queue = [0]
+    var head = 0
+    while head < queue.len() {
+        let node = queue[head]
+        head = head + 1
+        print(node)
+        for neighbor in edges[node] {
+            if visited[neighbor] { continue }
+            visited[neighbor] = true
+            queue.push(neighbor)
+        }
+    }
+}

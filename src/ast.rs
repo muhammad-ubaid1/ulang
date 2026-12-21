@@ -1,10 +1,18 @@
 use crate::span::Span;
 pub type Id = usize;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Type {
     Int,
     Bool,
+    Text,
+    Bytes,
+    Range,
+    List(Box<Type>),
+    Array(Box<Type>, usize),
+    Tuple(Vec<Type>),
+    Record(usize),
+    Optional(Box<Type>),
     Unit,
 }
 
@@ -23,6 +31,7 @@ pub enum Binary {
     Ge,
     And,
     Or,
+    Range,
 }
 impl Binary {
     pub fn precedence(self) -> u8 {
@@ -31,12 +40,13 @@ impl Binary {
             Self::Add | Self::Sub => 4,
             Self::And => 2,
             Self::Or => 1,
+            Self::Range => 0,
             _ => 3,
         }
     }
 }
 /// Children precede their parent in the same expression tree.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expr<Name> {
     Int(i64),
     Bool(bool),
@@ -45,6 +55,15 @@ pub enum Expr<Name> {
     Not(Id),
     Bin(Binary, Id, Id),
     Call(Name, Vec<Id>),
+    Text(String),
+    Bytes(Vec<u8>),
+    List(Vec<Id>),
+    Tuple(Vec<Id>),
+    Record(usize, Vec<(Field, Id)>),
+    Field(Id, Field),
+    Index(Id, Id),
+    Method(Method, Id, Vec<Id>),
+    Store(Id, Id),
 }
 #[derive(Debug)]
 pub struct Node<Name> {
@@ -55,7 +74,12 @@ pub struct Node<Name> {
 pub type Block<N, T = Node<N>> = Vec<Statement<N, T>>;
 #[derive(Debug)]
 pub enum Action<N, T> {
-    Bind { name: N, span: Span, mutable: bool },
+    Bind {
+        name: N,
+        span: Span,
+        mutable: bool,
+        annotation: Option<Type>,
+    },
     Assign(N),
     Print,
     Call,
@@ -65,6 +89,7 @@ pub enum Action<N, T> {
     Block(Block<N, T>),
     If(Block<N, T>, Block<N, T>),
     While(Block<N, T>),
+    For(N, Span, Block<N, T>),
 }
 #[derive(Debug)]
 pub struct Statement<N, T = Node<N>> {
@@ -72,7 +97,7 @@ pub struct Statement<N, T = Node<N>> {
     pub tree: Vec<T>,
     pub span: Span,
 }
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Parameter<N> {
     pub name: N,
     pub ty: Type,
@@ -90,4 +115,71 @@ pub struct Function<N, T = Node<N>> {
 pub struct Program<N, T = Node<N>> {
     pub functions: Vec<Function<N, T>>,
     pub main: usize,
+    pub records: Vec<Record>,
+}
+
+#[derive(Debug)]
+pub struct Record {
+    pub name: String,
+    pub fields: Vec<Parameter<String>>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Field {
+    pub label: String,
+    pub span: Span,
+    pub slot: usize,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Method {
+    Len,
+    Empty,
+    Get,
+    Slice,
+    Push,
+    Pop,
+    Remove,
+    Insert,
+    Clear,
+    ByteLen,
+    ScalarCount,
+    Scalars,
+    Bytes,
+    AsBytes,
+    IsSome,
+    IsNone,
+    UnwrapOr,
+}
+
+impl Method {
+    pub fn parse(name: &str) -> Option<Self> {
+        use Method::*;
+        Some(match name {
+            "len" => Len,
+            "is_empty" => Empty,
+            "get" => Get,
+            "slice" => Slice,
+            "push" => Push,
+            "pop" => Pop,
+            "remove" => Remove,
+            "insert" => Insert,
+            "clear" => Clear,
+            "byte_len" => ByteLen,
+            "scalar_count" => ScalarCount,
+            "scalars" => Scalars,
+            "bytes" => Bytes,
+            "is_some" => IsSome,
+            "is_none" => IsNone,
+            "unwrap_or" => UnwrapOr,
+            _ => return None,
+        })
+    }
+    pub fn mutates(self) -> bool {
+        matches!(
+            self,
+            Self::Push | Self::Pop | Self::Remove | Self::Insert | Self::Clear
+        )
+    }
 }

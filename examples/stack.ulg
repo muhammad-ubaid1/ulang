@@ -1,0 +1,8 @@
+fn main() {
+    var stack: List<Int> = []
+    for i in 1..4 { stack.push(i) }
+    while !stack.is_empty() {
+        print(stack.pop().unwrap_or(0))
+    }
+    print(stack.pop().is_none())
+}

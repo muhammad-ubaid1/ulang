@@ -1,0 +1,18 @@
+fn multiply(a: [[Int; 3]; 2], b: [[Int; 2]; 3]) -> [[Int; 2]; 2] {
+    var result: [[Int; 2]; 2] = [[0, 0], [0, 0]]
+    for i in 0..2 {
+        for j in 0..2 {
+            for k in 0..3 {
+                result[i][j] = result[i][j] + a[i][k] * b[k][j]
+            }
+        }
+    }
+    return result
+}
+
+fn main() {
+    let c = multiply([[1, 2, 3], [4, 5, 6]], [[7, 8], [9, 10], [11, 12]])
+    for row in c {
+        for value in row { print(value) }
+    }
+}

@@ -1,12 +1,21 @@
 use crate::{
-    ast::{Action, Binary, Block, Expr, Function, Id, Node, Parameter, Program, Statement, Type},
+    ast::{
+        Action, Binary, Block, Expr, Field, Function, Id, Method, Node, Parameter, Program, Record,
+        Statement, Type,
+    },
     diagnostic::{Error, Result},
     span::Span,
     token::{Kind, Token},
 };
 
 pub fn parse(tokens: Vec<Token<'_>>) -> Result<Program<&str>> {
+    let records = tokens
+        .windows(2)
+        .filter(|pair| pair[0].text == "struct" && pair[1].kind == Kind::Ident)
+        .map(|pair| pair[1].text)
+        .collect();
     Parser {
+        records,
         tokens,
         cursor: 0,
         tree: vec![],
@@ -14,6 +23,7 @@ pub fn parse(tokens: Vec<Token<'_>>) -> Result<Program<&str>> {
     .program()
 }
 struct Parser<'s> {
+    records: Vec<&'s str>,
     tokens: Vec<Token<'s>>,
     cursor: usize,
     tree: Vec<Node<&'s str>>,
@@ -58,28 +68,134 @@ impl<'s> Parser<'s> {
         Ok(token)
     }
     fn ty(&mut self, unit: bool) -> Result<Type> {
-        if self.word("Int") {
-            Ok(Type::Int)
-        } else if self.word("Bool") {
-            Ok(Type::Bool)
-        } else if unit && self.word("Unit") {
-            Ok(Type::Unit)
-        } else {
-            Err(self.error(
-                "E101",
-                if unit {
-                    "expected Int, Bool or Unit"
-                } else {
-                    "expected Int or Bool"
-                },
-            ))
+        self.parse_type(unit, 0)
+    }
+    fn parse_type(&mut self, unit: bool, depth: u8) -> Result<Type> {
+        if depth >= 24 {
+            return Err(self.error("E102", "type nesting limit reached"));
         }
+        self.lines();
+        let ty = if self.word("Int") {
+            Type::Int
+        } else if self.word("Bool") {
+            Type::Bool
+        } else if self.word("String") {
+            Type::Text
+        } else if self.word("Bytes") {
+            Type::Bytes
+        } else if self.word("Range") {
+            Type::Range
+        } else if unit && self.word("Unit") {
+            Type::Unit
+        } else if self.word("List") {
+            if !self.word("<") {
+                return Err(self.error("E101", "expected List<element type>"));
+            }
+            let elem = self.parse_type(false, depth + 1)?;
+            self.lines();
+            // In List<Int>=[] the final '>' closes the type.
+            if self.peek().text == ">=" {
+                let token = &mut self.tokens[self.cursor];
+                token.kind = Kind::Assign;
+                token.text = "=";
+                token.span.start += 1;
+            } else if !self.word(">") {
+                return Err(self.error("E101", "expected > after list element type"));
+            }
+            Type::List(Box::new(elem))
+        } else if self.take(Kind::Bracket) {
+            let elem = self.parse_type(false, depth + 1)?;
+            self.lines();
+            self.expect(Kind::Semicolon, "; before array length")?;
+            self.lines();
+            let n = self.peek();
+            self.expect(Kind::Integer, "nonnegative array length")?;
+            let count = magnitude(n)
+                .filter(|&v| v <= i64::MAX as u64)
+                .ok_or_else(|| Error::at(n.span, "E103", "array length exceeds Int"))?;
+            self.lines();
+            self.expect(Kind::EndBracket, "] after array length")?;
+            Type::Array(Box::new(elem), count as usize)
+        } else if self.take(Kind::Open) {
+            let mut fields = vec![self.parse_type(false, depth + 1)?];
+            self.lines();
+            while self.take(Kind::Comma) {
+                fields.push(self.parse_type(false, depth + 1)?);
+                self.lines();
+            }
+            if !(2..=12).contains(&fields.len()) {
+                return Err(self.error("E113", "expected 2 to 12 tuple fields"));
+            }
+            self.expect(Kind::Close, ") after tuple type")?;
+            Type::Tuple(fields)
+        } else if let Some(id) = self
+            .records
+            .iter()
+            .position(|&name| name == self.peek().text)
+        {
+            self.cursor += 1;
+            Type::Record(id)
+        } else {
+            return Err(self.error("E101","expected Int, Bool, String, Bytes, Range, List, array, tuple or declared record type"));
+        };
+        Ok(ty)
+    }
+    fn record(&mut self) -> Result<Record> {
+        let name = self.name()?;
+        if matches!(
+            name.text,
+            "Int" | "Bool" | "Unit" | "Bytes" | "String" | "List" | "Range"
+        ) {
+            return Err(Error::at(
+                name.span,
+                "E211",
+                "record name conflicts with a built-in type",
+            ));
+        }
+        self.lines();
+        self.expect(Kind::LeftBrace, "{ before fields")?;
+        self.lines();
+        let mut fields = vec![];
+        while !self.take(Kind::RightBrace) {
+            let field = self.name()?;
+            self.expect(Kind::Colon, ": after field name")?;
+            let ty = self.ty(false)?;
+            fields.push(Parameter {
+                name: field.text.to_owned(),
+                ty,
+                span: field.span,
+            });
+            if !self.take(Kind::Comma)
+                && !matches!(self.peek().kind, Kind::Newline | Kind::RightBrace)
+            {
+                return Err(self.error("E101", "expected field separator"));
+            }
+            self.lines();
+        }
+        if fields.is_empty() {
+            return Err(Error::at(
+                name.span,
+                "E211",
+                "expected at least one record field",
+            ));
+        }
+        Ok(Record {
+            name: name.text.to_owned(),
+            fields,
+            span: name.span,
+        })
     }
     fn program(mut self) -> Result<Program<&'s str>> {
         let mut functions = Vec::new();
+        let mut records = vec![];
         let mut main = None;
         self.lines();
         while self.peek().kind != Kind::Eof {
+            if self.word("struct") {
+                records.push(self.record()?);
+                self.lines();
+                continue;
+            }
             let start = self.peek().span;
             self.expect(Kind::Fn, "function declaration")?;
             self.lines();
@@ -143,7 +259,11 @@ impl<'s> Parser<'s> {
                 "expected entry point fn main()",
             )
         })?;
-        Ok(Program { functions, main })
+        Ok(Program {
+            functions,
+            main,
+            records,
+        })
     }
     fn block(&mut self, depth: u8) -> Result<Block<&'s str>> {
         self.lines();
@@ -176,12 +296,18 @@ impl<'s> Parser<'s> {
         let mut tree = vec![];
         let action = if self.take(Kind::Let) || self.word("var") {
             let token = self.name()?;
+            let annotation = if self.take(Kind::Colon) {
+                Some(self.ty(false)?)
+            } else {
+                None
+            };
             self.expect(Kind::Assign, "= and an initializer")?;
             tree = self.expression(false)?;
             Action::Bind {
                 name: token.text,
                 span: token.span,
                 mutable: first.text == "var",
+                annotation,
             }
         } else if self.take(Kind::Print) {
             self.expect(Kind::Open, "(")?;
@@ -217,6 +343,13 @@ impl<'s> Parser<'s> {
                 vec![]
             };
             Action::If(yes, no)
+        } else if self.word("for") {
+            let var = self.name()?;
+            if !self.word("in") {
+                return Err(self.error("E101", "expected in after loop variable"));
+            }
+            tree = self.expression(false)?;
+            Action::For(var.text, var.span, self.block(depth)?)
         } else if self.word("while") {
             tree = self.expression(false)?;
             Action::While(self.block(depth)?)
@@ -227,8 +360,26 @@ impl<'s> Parser<'s> {
                 tree = self.expression(false)?;
                 Action::Assign(first.text)
             } else {
-                self.expect(Kind::Open, "assignment or function call")?;
-                self.call(first, 0)?;
+                self.cursor -= 1;
+                let root = self.expr(0, 0, false)?;
+                if self.take(Kind::Assign) {
+                    if !matches!(self.tree[root].expr, Expr::Index(..) | Expr::Field(..)) {
+                        return Err(Error::at(
+                            first.span,
+                            "E107",
+                            "expected mutable assignment target",
+                        ));
+                    }
+                    let span = self.tree[root].span;
+                    let value = self.expr(0, 0, false)?;
+                    self.push(Expr::Store(root, value), span);
+                } else if !matches!(self.tree[root].expr, Expr::Call(..) | Expr::Method(..)) {
+                    return Err(Error::at(
+                        first.span,
+                        "E107",
+                        "expected assignment or call statement",
+                    ));
+                }
                 tree = std::mem::take(&mut self.tree);
                 Action::Call
             }
@@ -238,7 +389,7 @@ impl<'s> Parser<'s> {
         let span = Span::new(first.span.start, self.tokens[self.cursor - 1].span.end);
         Ok(Statement { action, tree, span })
     }
-    fn call(&mut self, name: Token<'s>, depth: u8) -> Result<Id> {
+    fn arguments(&mut self, depth: u8) -> Result<Vec<Id>> {
         let mut args = vec![];
         self.lines();
         if !self.take(Kind::Close) {
@@ -250,7 +401,78 @@ impl<'s> Parser<'s> {
                 self.expect(Kind::Comma, ", or ) after argument")?;
             }
         }
-        Ok(self.push(Expr::Call(name.text, args), name.span))
+        Ok(args)
+    }
+    fn list(&mut self, span: Span, depth: u8) -> Result<Id> {
+        let mut values = vec![];
+        self.lines();
+        while !self.take(Kind::EndBracket) {
+            values.push(self.expr(0, depth + 1, true)?);
+            if self.take(Kind::EndBracket) {
+                break;
+            }
+            self.expect(Kind::Comma, ", or ] after element")?;
+            self.lines();
+        }
+        Ok(self.push(Expr::List(values), span))
+    }
+    fn record_literal(&mut self, name: Token<'s>, id: usize, depth: u8) -> Result<Id> {
+        self.cursor += 1;
+        self.lines();
+        let mut values = vec![];
+        while !self.take(Kind::RightBrace) {
+            let field = self.name()?;
+            self.expect(Kind::Colon, ": after field")?;
+            let value = self.expr(0, depth + 1, true)?;
+            values.push((
+                Field {
+                    label: field.text.into(),
+                    span: field.span,
+                    slot: 0,
+                },
+                value,
+            ));
+            if self.take(Kind::RightBrace) {
+                break;
+            }
+            self.expect(Kind::Comma, ", or } after field")?;
+            self.lines();
+        }
+        Ok(self.push(Expr::Record(id, values), name.span))
+    }
+    fn postfix(&mut self, mut base: Id, depth: u8, inside: bool) -> Result<Id> {
+        loop {
+            if inside {
+                self.lines();
+            }
+            let span = self.peek().span;
+            if self.take(Kind::Bracket) {
+                let index = self.expr(0, depth + 1, true)?;
+                self.expect(Kind::EndBracket, "] after index")?;
+                base = self.push(Expr::Index(base, index), span);
+            } else if self.take(Kind::Dot) {
+                let name = self.peek();
+                if !self.take(Kind::Integer) {
+                    self.name()?;
+                }
+                if self.take(Kind::Open) {
+                    let method = Method::parse(name.text)
+                        .ok_or_else(|| Error::at(name.span, "E212", "unknown collection method"))?;
+                    let args = self.arguments(depth)?;
+                    base = self.push(Expr::Method(method, base, args), name.span);
+                } else {
+                    let field = Field {
+                        label: name.text.to_owned(),
+                        span: name.span,
+                        slot: 0,
+                    };
+                    base = self.push(Expr::Field(base, field), name.span);
+                }
+            } else {
+                break;
+            }
+        }
+        Ok(base)
     }
     fn push(&mut self, expr: Expr<&'s str>, span: Span) -> Id {
         let id = self.tree.len();
@@ -267,8 +489,23 @@ impl<'s> Parser<'s> {
             Kind::Open => {
                 self.cursor += 1;
                 let value = self.expr(0, depth + 1, true)?;
-                self.expect(Kind::Close, ")")?;
-                value
+                if self.take(Kind::Comma) {
+                    let mut items = vec![value];
+                    loop {
+                        items.push(self.expr(0, depth + 1, true)?);
+                        if self.take(Kind::Close) {
+                            break;
+                        }
+                        self.expect(Kind::Comma, ", or ) after tuple element")?;
+                    }
+                    if items.len() > 12 {
+                        return Err(Error::at(token.span, "E113", "tuple limit is 12 fields"));
+                    }
+                    self.push(Expr::Tuple(items), token.span)
+                } else {
+                    self.expect(Kind::Close, ")")?;
+                    value
+                }
             }
             Kind::Operator if token.text == "-" => {
                 self.cursor += 1;
@@ -290,6 +527,24 @@ impl<'s> Parser<'s> {
                 let child = self.expr(6, depth + 1, inside)?;
                 self.push(Expr::Not(child), token.span)
             }
+            Kind::Bracket => {
+                self.cursor += 1;
+                self.list(token.span, depth)?
+            }
+            Kind::Text | Kind::Bytes => {
+                self.cursor += 1;
+                let bytes =
+                    crate::literal::decode(token.text, token.span, token.kind == Kind::Bytes)?;
+                let expr = if token.kind == Kind::Bytes {
+                    Expr::Bytes(bytes)
+                } else {
+                    Expr::Text(
+                        String::from_utf8(bytes)
+                            .map_err(|_| Error::at(token.span, "E112", "invalid UTF-8 string"))?,
+                    )
+                };
+                self.push(expr, token.span)
+            }
             Kind::Integer => {
                 let value = magnitude(token)
                     .and_then(|v| i64::try_from(v).ok())
@@ -307,15 +562,29 @@ impl<'s> Parser<'s> {
                     self.lines();
                 }
                 if self.take(Kind::Open) {
-                    self.call(token, depth)?
+                    let args = self.arguments(depth)?;
+                    self.push(Expr::Call(token.text, args), token.span)
+                } else if self.peek().kind == Kind::LeftBrace
+                    && self.tokens[self.cursor + 1..]
+                        .iter()
+                        .filter(|t| t.kind != Kind::Newline)
+                        .nth(1)
+                        .is_some_and(|t| t.kind == Kind::Colon)
+                {
+                    let id = self
+                        .records
+                        .iter()
+                        .position(|&n| n == token.text)
+                        .ok_or_else(|| Error::at(token.span, "E211", "unknown record type"))?;
+                    self.record_literal(token, id, depth)?
                 } else {
                     self.push(Expr::Read(token.text), token.span)
                 }
             }
-            _ => {
-                return Err(self.error("E104", "expected an integer, boolean, variable, '-' or '('"))
-            }
+            _ => return Err(self.error("E104", "expected an expression")),
         };
+        left = self.postfix(left, depth, inside)?;
+        let mut ranged = false;
         let mut compared = false;
         loop {
             if inside {
@@ -328,6 +597,12 @@ impl<'s> Parser<'s> {
             let power = op.precedence();
             if power < min {
                 break;
+            }
+            if power == 0 {
+                if ranged {
+                    return Err(self.error("E105", "chained range"));
+                }
+                ranged = true;
             }
             if power == 3 && compared {
                 return Err(self.error("E105", "chained comparison: parenthesize each comparison"));
@@ -346,6 +621,7 @@ fn magnitude(token: Token<'_>) -> Option<u64> {
 fn binary(text: &str) -> Option<Binary> {
     use Binary::*;
     Some(match text {
+        ".." => Range,
         "&&" => And,
         "||" => Or,
         "+" => Add,
