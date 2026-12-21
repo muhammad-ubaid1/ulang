@@ -1,0 +1,70 @@
+# Testing ULang
+
+Run from the repository root with stable Rust, the host linker and Python
+3.9 or newer. Install the Rust components once with
+`rustup component add clippy rustfmt`. No crates or Python packages need
+downloading during verification.
+
+| Platform | Full suite | Larger generated sample |
+|---|---|---|
+| Linux | `sh verify.sh` | `sh verify.sh --extended` |
+| Windows PowerShell | `python verify.py` | `python verify.py --extended` |
+
+The shell wrapper delegates to the same Python runner used by CI. The
+runner fixes Cargo's target directory to this checkout, checks formatting
+(including the separately emitted runtime), treats Clippy warnings as errors,
+tests both compiler profiles, builds the release compiler, runs independent
+Python checks and executes the standalone hello program. Every required tool
+must be installed. Empty or ignored Rust suites fail verification. Do not
+set PYTHONOPTIMIZE because the original oracle uses assertions.
+
+## Focused commands
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --locked
+cargo test --workspace --release --locked
+cargo build --release --locked
+python3 tests/oracle.py target/release/ulang
+python3 tests/properties.py target/release/ulang
+python3 tests/properties.py target/release/ulang --extended
+```
+
+On Windows use `python` and `target/release/ulang.exe` for the Python checks.
+Use `cargo test --locked --test acceptance` for only the new black-box tests.
+Run `cargo fmt --all` before committing changes to Rust modules.
+The standalone template uses `rustfmt --edition 2021 src/runtime.rs`.
+
+## What the checks prove
+
+- Unit tests in src exercise offsets, Pratt trees, scoped IDs, types, IR,
+  escaping, widening, resource limits and temporary-directory cleanup.
+- `tests/compiler.rs` is the original integration suite. `tests/acceptance.rs`
+  adds independent exact bytes, diagnostic positions, status codes, atomic
+  replacement checks, invalid UTF-8 and real standalone processes. Both
+  locate the current compiler using Cargo's CARGO_BIN_EXE_ulang.
+- `tests/oracle.py` uses seed 12345 and 128 cases. `tests/properties.py`
+  uses seed 72041, Python integers, signed bounds after each operation
+  and an explicit sign on the quotient of absolute values. The latter
+  generates 160 distinct nested expressions in batches of 80, each with
+  a second spelling using redundant parentheses and a fresh local. It
+  compares both spellings and seven boundary traps against the interpreter
+  and unoptimized and optimized binaries. The extended run uses 1,600
+  expressions and the same seven traps.
+- Rejection tests insert an invalid character at each of 30 positions,
+  then try 128 arbitrary byte strings and 128 randomized expression
+  fragments with an invalid terminator. The extended run uses 1,280 of
+  each random category. Reproduce a failure with the logged seed and
+  case index, then reduce the program and add a fixed regression test.
+- Generated sources and executables use temporary directories. Python
+  subprocess checks have 60-second per-command timeouts, the runner
+  limits most stages to five minutes and the property suite to ten.
+  GitHub Actions limits each OS job to 20 minutes. Inputs and outputs
+  are bounded. These tests do not sandbox arbitrary native programs.
+
+The CI matrix runs on pushes and pull requests, plus the extended suite
+nightly. A configured job alone supplies no platform evidence. Consult
+[STATUS.md](../STATUS.md) for observed results. Both engines use the same
+frontend, so differential agreement alone cannot establish correct parsing.
+Use the [rule table](rules.md) to find independent examples and boundaries.

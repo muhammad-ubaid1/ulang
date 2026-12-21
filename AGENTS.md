@@ -1,1 +1,21 @@
-Read LANGUAGE_PLAN.md, STATUS.md and docs/spec.md first. Preserve unrelated work. Run sh verify.sh on Linux after changes and keep tests independent of implementation details. Record skipped checks honestly. Keep the project name ULang, CLI ulang and extension .ulg. Follow current user instructions for remote writes.
+# Working on ULang
+
+Read LANGUAGE_PLAN.md in full, STATUS.md, docs/spec.md and docs/rules.md before
+editing. Inspect the working tree and preserve user changes, branch and Git
+configuration. Keep ULang, ulang and .ulg consistent. Follow current user
+instructions for remote writes. Do not publish packages or releases by default.
+
+- Stay within the requested milestone. Specify semantics and independent
+  expected results before implementing a rule. Keep supplied tests intact.
+  Reproduce bugs with a regression test. No sample-specific outputs or fallback
+  to interpretation when native compilation fails.
+- Keep checked IR as the boundary between the frontend and both engines.
+  Preserve spans, evaluation order, checked operations and diagnostic codes.
+  Use safe Rust, minimal dependencies, the committed lockfile, private temporary
+  directories and argument arrays for tools.
+- Run cargo fmt --all, then sh verify.sh on Linux or python verify.py on
+  Windows. Use the repository binary, including for manual native checks.
+  See docs/testing.md for seeds, timeouts and the extended suite.
+- Update the rule table, documentation and STATUS.md. Record actual commands,
+  pass/fail/skip counts, platforms, remaining limitations and next task.
+  Distinguish configured CI from observed results.
