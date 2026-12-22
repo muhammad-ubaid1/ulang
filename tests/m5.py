@@ -48,6 +48,7 @@ class Projects(unittest.TestCase):
     def test_words(self):
         shutil.copytree(ROOT / "examples/word count", self.root / "word count")
         self.write("my input.txt", "x π\r\nthird\tfourth\n")
+        self.ok("test","word count",out="ok test_count\n")
         self.engines("word count", "4\n", "my input.txt")
         self.assertEqual(self.invoke(self.binary,"missing.txt"),(0,b"file not found\n",b""))
         (self.root / "bad.txt").write_bytes(b"\xff")
@@ -177,6 +178,17 @@ class Projects(unittest.TestCase):
         self.write("main.ulg","import a\nfn helper()->Int{return 0}\nfn main(){print(a.f())}")
         self.write("a.ulg","pub fn f()->Int{return helper()}")
         self.invalid("main.ulg")
+
+    def test_exported_types(self):
+        self.write("a.ulg","pub struct Point {x:Int}\npub enum Color {Red,Blue}")
+        self.write("main.ulg","""import a
+        fn show(c:a.Color){match c{a.Red=>print(1),a.Blue=>print(2)}}
+        fn main(){
+            let p=a.Point{x:5}
+            print(p.x)
+            show(a.Blue)
+        }""")
+        self.engines("main.ulg","5\n2\n")
 
     def test_const_shadowing(self):
         for source in ["fn main(){let n=1;const n=2;print(n)}",

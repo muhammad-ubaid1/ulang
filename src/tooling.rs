@@ -109,7 +109,16 @@ fn quote(text: &str) -> String {
 }
 pub fn json(diagnostic: &str) -> String {
     let first = diagnostic.lines().next().unwrap_or("");
-    let (loc, rest) = first.rsplit_once(" E").unwrap_or(("", "100 source error"));
+    let (loc, rest) = first.match_indices(" E").find_map(|(i,_)|{
+        let loc=&first[..i];
+        let rest=&first[i+2..];
+        let (code,_)=rest.split_once(' ')?;
+        let mut parts=loc.rsplitn(3, ':');
+        parts.next()?.parse::<usize>().ok()?;
+        parts.next()?.parse::<usize>().ok()?;
+        parts.next()?;
+        (code.len()==3 && code.bytes().all(|b| b.is_ascii_digit())).then_some((loc,rest))
+    }).unwrap_or(("", "100 source error"));
     let (code, msg) = rest.split_once(' ').unwrap_or(("100", rest));
     let mut parts = loc.rsplitn(3, ':');
     let column = parts
@@ -122,4 +131,12 @@ pub fn json(diagnostic: &str) -> String {
         .unwrap_or(1);
     let file = parts.next().unwrap_or("");
     format!("{{\"file\":{},\"line\":{line},\"column\":{column},\"code\":{},\"message\":{},\"diagnostic\":{}}}",quote(file),quote(&format!("E{code}")),quote(msg),quote(diagnostic))
+}
+
+#[test]
+fn json_preserves_embedded_error_words_and_windows_paths(){
+    let s = json("C:\\a E123 file.ulg:3:7 E104 unknown name Err\n");
+    assert!(s.contains(r#""code":"E104""#));
+    assert!(s.contains(r#""file":"C:\\a E123 file.ulg""#));
+    assert!(s.contains(r#""message":"unknown name Err""#));
 }

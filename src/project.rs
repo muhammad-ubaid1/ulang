@@ -111,6 +111,7 @@ struct Unit {
     source: Source,
     imports: BTreeMap<String, usize>,
     names: BTreeMap<String, bool>,
+    functions:BTreeSet<String>,
     start: usize,
     path: PathBuf,
 }
@@ -142,6 +143,7 @@ impl Graph {
         }
         let mut imports = BTreeMap::new();
         let mut names = BTreeMap::new();
+let mut functions=BTreeSet::new();
         let mut i = 0;
         while tokens[i].kind == Kind::Newline {
             i += 1
@@ -202,6 +204,7 @@ impl Graph {
                     .find(|n| n.kind != Kind::Newline)
                     .unwrap();
                 if name.kind == Kind::Ident {
+                    if t.kind==Kind::Fn { functions.insert(name.text.to_owned()); }
                     if !entry && name.text == "main" {
                         return Err(report(&path, "a library cannot declare main"));
                     }
@@ -247,7 +250,7 @@ impl Graph {
         self.units.push(Unit {
             source,
             imports,
-            names,
+            names,functions,
             start,
             path,
         });
@@ -290,6 +293,7 @@ pub fn load(path: &Path, testing: bool) -> Result<Project> {
         )
     };
     let root = graph.visit(entry, pkg, true)?;
+    let scoped = graph.units.len() > 1;
     let mut joined = String::new();
     let mut files = vec![];
     let mut tokens = Vec::new();
@@ -327,9 +331,11 @@ pub fn load(path: &Path, testing: bool) -> Result<Project> {
                     word = format!("@{other}_{}", member.text);
                     t.span.end = member.span.end;
                     i += 2;
-                } else if id != root
-                    && unit.names.contains_key(t.text)
-                    && local[i + 1].kind != Kind::Colon
+                } else if id != root && t.text=="main" && local[i+1].kind==Kind::Open {
+                    return Err(report(&unit.path,"cannot call executable main from a library"));
+                } else if scoped && unit.names.contains_key(t.text)
+                    && (local[i+1].kind!=Kind::Colon || (i>0 && local[i-1].text=="const"))
+                    && (!unit.functions.contains(t.text) || matches!(local[i+1].text, "(" | "<") || (i>0 && local[i-1].kind==Kind::Fn))
                 {
                     word = format!("@{id}_{}", t.text);
                 }
@@ -371,14 +377,18 @@ pub fn load(path: &Path, testing: bool) -> Result<Project> {
     let mut tests = vec![];
     if testing {
         for (id, f) in syntax.functions.iter().enumerate() {
-            if f.name.starts_with("test_") {
+            let name=if scoped{
+                let Some(name)=f.name.strip_prefix(&format!("@{root}_")) else{continue};
+                name
+            }else{f.name};
+            if name.starts_with("test_") {
                 if f.arity != 0 || !f.params.is_empty() || f.result != crate::ast::Type::Unit {
                     return Err(report(
                         path,
                         "test functions must take no arguments and return Unit",
                     ));
                 }
-                tests.push((f.name.into(), id));
+                tests.push((name.into(), id));
             }
         }
     }

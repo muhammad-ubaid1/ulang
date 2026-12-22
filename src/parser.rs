@@ -317,7 +317,14 @@ impl<'s> Parser<'s> {
             span: name.span,
         })
     }
-    fn constant(&mut self) -> Result<()> {
+    fn binding(&mut self) -> Result<Token<'s>> {
+        let name = self.name()?;
+        if self.constants.iter().any(|(key, _)| *key == name.text) {
+            return Err(Error::at(name.span, "E222", "cannot shadow a constant"));
+        }
+        Ok(name)
+    }
+    fn constant(&mut self) -> Result<Statement<&'s str>> {
         let name = self.name()?;
         if self.constants.iter().any(|(k, _)| *k == name.text) {
             return Err(Error::at(name.span, "E222", "duplicate constant"));
@@ -330,8 +337,13 @@ impl<'s> Parser<'s> {
         self.expect(Kind::Assign, "= after constant")?;
         let nodes = self.expression(false)?;
         let value = crate::typecheck::constant(nodes, ty)?;
-        self.constants.push((name.text, value));
-        Ok(())
+        self.constants.push((name.text, value.clone()));
+        // Retain the binding for duplicate-name and assignment checks in blocks.
+        Ok(Statement{
+            action: Action::Bind {name:name.text,span:name.span,mutable:false,annotation:None},
+            tree:vec![Node{expr:value,span:name.span}],
+            span:name.span,
+        })
     }
     fn program(mut self, testing: bool) -> Result<Program<&'s str>> {
         let mut functions = Vec::new();
@@ -367,7 +379,7 @@ impl<'s> Parser<'s> {
             let mut params = vec![];
             if !self.take(Kind::Close) {
                 loop {
-                    let param = self.name()?;
+                    let param = self.binding()?;
                     self.lines();
                     self.expect(Kind::Colon, ": before parameter type")?;
                     self.lines();
@@ -438,7 +450,7 @@ impl<'s> Parser<'s> {
         self.lines();
         while !self.take(Kind::RightBrace) {
             if self.word("const") {
-                self.constant()?;
+                body.push(self.constant()?);
             } else {
                 body.push(self.statement(depth + 1)?);
             }
@@ -466,7 +478,7 @@ impl<'s> Parser<'s> {
         let first = self.peek();
         let mut tree = vec![];
         let action = if self.take(Kind::Let) || self.word("var") {
-            let token = self.name()?;
+            let token = self.binding()?;
             let annotation = if self.take(Kind::Colon) {
                 Some(self.ty(false)?)
             } else {
@@ -506,7 +518,7 @@ impl<'s> Parser<'s> {
             while !self.take(Kind::RightBrace) {
                 let variant = self.name()?;
                 let binding = if self.take(Kind::Open) {
-                    let name = self.name()?;
+                    let name = self.binding()?;
                     self.expect(Kind::Close, ") after payload binding")?;
                     Some(name.text)
                 } else {
@@ -548,7 +560,7 @@ impl<'s> Parser<'s> {
             };
             Action::If(yes, no)
         } else if self.word("for") {
-            let var = self.name()?;
+            let var = self.binding()?;
             if !self.word("in") {
                 return Err(self.error("E101", "expected in after loop variable"));
             }

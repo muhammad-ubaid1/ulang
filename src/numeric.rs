@@ -270,3 +270,31 @@ pub fn eval(op: Op, args: &[usize], data: &[Value]) -> Eval {
     let (lo, _) = t.bounds();
     t.make((raw.wrapping_sub(lo)).rem_euclid(1i128 << t.bits()) + lo)
 }
+
+#[cfg(test)]
+mod tests{
+    use super::Number;
+    #[test]
+    fn primitive_boundaries(){
+        for (kind,lo,hi) in [
+            (Number::I8,-128,127),(Number::I16,-32768,32767),
+            (Number::I32,-2147483648,2147483647),
+            (Number::I64,i64::MIN as i128,i64::MAX as i128),
+            (Number::U8,0,255),(Number::U16,0,65535),
+            (Number::U32,0,4294967295),(Number::U64,0,u64::MAX as i128)
+        ]{
+            assert_eq!(kind.bounds(),(lo,hi));
+            assert!(kind.make(lo).is_ok() && kind.make(hi).is_ok());
+            assert!(kind.make(lo-1).is_err() && kind.make(hi+1).is_err());
+            assert_eq!(kind.ty().number(),Some(kind));
+        }
+    }
+    #[test]
+    fn decimals_ranges_and_suffixes(){
+        use crate::{lexer::lex,token::Kind::*};
+        let tokens=lex("1.25 1..2 127i8 0u64").unwrap();
+        let kinds:Vec<_>=tokens.iter().map(|t|t.kind).collect();
+        assert_eq!(kinds,[Float,Integer,Range,Integer,Fixed,Fixed,Eof]);
+        assert_eq!((tokens[4].span.start,tokens[4].span.end),(10,15));
+    }
+}
