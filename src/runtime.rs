@@ -22,7 +22,8 @@ fn print_value(value: impl std::fmt::Display) {
 
 fn trap(line: usize, column: usize, message: &str) -> ! {
     flush();
-    eprintln!("{FILE}:{line}:{column} {message}");
+    let (start,file)=SOURCES[SOURCES.partition_point(|(start,_)|*start<=line)-1];
+    eprintln!("{file}:{}:{column} {message}",line-start+1);
     std::process::exit(3)
 }
 

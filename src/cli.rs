@@ -1,4 +1,4 @@
-use crate::{emitter, front, interpreter, native, source::Source};
+use crate::{emitter, interpreter, native, project,tooling};
 use std::{
     env,
     ffi::OsString,
@@ -6,10 +6,13 @@ use std::{
 };
 
 const USAGE: &str = "usage: ulang --version
-       ulang check FILE
-       ulang interpret FILE
+       ulang new NAME
+       ulang fmt FILE [--check]
+       ulang test FILE
+       ulang check FILE [--json]
+       ulang interpret FILE [-- ARGS...]
        ulang build FILE -o OUTPUT [--release] [--emit-rust PATH]
-       ulang run FILE [--release] [--emit-rust PATH]";
+       ulang run FILE [--release] [--emit-rust PATH] [-- ARGS...]";
 type Failure = (i32, String);
 fn usage() -> Failure {
     (2, USAGE.into())
@@ -47,11 +50,15 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
         println!("{USAGE}");
         return Ok(0);
     }
+    let mut args=args;
+    if args==["test"]{args.push(".".into())}
     let [mode, file, flags @ ..] = args.as_slice() else {
         return Err(usage());
     };
     let mode = mode.to_str().ok_or_else(usage)?;
-    if !matches!(mode, "check" | "interpret" | "build" | "run")
+    if mode=="new"&&flags.is_empty(){return tooling::new(Path::new(file))}
+    if mode=="fmt"&&(flags.is_empty()||flags==["--check"]){return tooling::format(Path::new(file),!flags.is_empty())}
+    if !matches!(mode, "check" | "interpret" | "build" | "run"|"test")
         || file.is_empty()
         || file.to_string_lossy().starts_with("--")
     {
@@ -61,6 +68,8 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
     let mut out = None;
     let mut release = false;
     let mut emit = None;
+    let mut json=false;
+    let mut input=&[][..];
     let mut flags = flags.iter();
     while let Some(flag) = flags.next() {
         let mut path = || {
@@ -71,6 +80,8 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
                 .ok_or_else(usage)
         };
         match flag.to_str() {
+            Some("--json") if !json=>json=true,
+            Some("--") if matches!(mode,"interpret"|"run")=>{input=flags.as_slice();break}
             Some("-o") if mode == "build" && out.is_none() => out = Some(output_path(path()?)),
             Some("--release") if !release => release = true,
             Some("--emit-rust") if matches!(mode, "build" | "run") && emit.is_none() => {
@@ -92,16 +103,29 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
             "source, executable and Rust export must use different paths".into(),
         ));
     }
-    let source = Source::read(file).map_err(|e| (1, e))?;
-    let program = front::check(&source.text).map_err(|e| (1, e.render(&source)))?;
+    let project=project::load(file,mode=="test").map_err(|e|(1,if json{tooling::json(&e)}else{e}))?;
+    if project.files.iter().any(|p|out.as_deref().is_some_and(|o|conflict(p,o))||emit.is_some_and(|o|conflict(p,o))){
+        return Err((2,"output conflicts with a project file".into()))
+    }
+    let source=project.source;
+    let mut program=project.program;
+    if mode=="test"{
+        if project.tests.is_empty(){return Err((1,"no tests found".into()))}
+        for (name,id) in project.tests{
+            program.main=id;
+            interpreter::interpret(&program,&source,&[])?;
+            println!("ok {name}");
+        }
+        return Ok(0)
+    }
     match mode {
         "check" => Ok(0),
-        "interpret" => interpreter::interpret(&program, &source).map(|()| 0),
+        "interpret" => interpreter::interpret(&program, &source,input).map(|()| 0),
         _ => native::compile(
             &emitter::emit(&program, &source),
             out.as_deref(),
             release,
-            emit,
+            emit,input,
         )
         .map_err(|e| (4, e)),
     }

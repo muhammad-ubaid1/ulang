@@ -45,6 +45,7 @@ fn trap_message(source: &Source, span: Span, trap: Trap) -> String {
     let reason = match trap {
         Trap::Overflow => "R001 overflow",
         Trap::Zero => "R002 zero divisor",
+        Trap::Assertion=>"R007 assertion failed",
         Trap::Bounds => "R004 index out of bounds",
         Trap::Byte => "R005 byte out of range",
         Trap::Nesting => "R006 data nesting limit exceeded",
@@ -69,6 +70,7 @@ struct Interpreter<'a, W> {
     program: &'a Program,
     source: &'a Source,
     output: W,
+    args:&'a [std::ffi::OsString],
 }
 impl<W: Write> Interpreter<'_, W> {
     fn call(&mut self, id: usize, mut locals: Vec<Value>, depth: usize) -> Execution<Value> {
@@ -214,7 +216,7 @@ impl<W: Write> Interpreter<'_, W> {
                 }
                 Expr::Bin(Binary::And | Binary::Or, _, b) => Ok(values[b].clone()),
                 Expr::Bin(op, a, b) => binary(op, values[a].clone(), values[b].clone()),
-                _ => values::evaluate(tree, i, &values, locals),
+                _ => values::evaluate(tree, i, &values, locals,self.args),
             };
             let value = result.map_err(|trap| (3, trap_message(self.source, node.span, trap)))?;
             values[i] = value.clone();
@@ -237,14 +239,14 @@ impl<W: Write> Interpreter<'_, W> {
     }
 }
 
-pub fn interpret(program: &Program, source: &Source) -> Execution<()> {
+pub fn interpret(program: &Program, source: &Source,args:&[std::ffi::OsString]) -> Execution<()> {
     // Deep block nesting can multiply the host stack used by each ULang call.
     std::thread::scope(|scope| {
         let task = std::thread::Builder::new()
             .stack_size(32 * 1024 * 1024)
             .spawn_scoped(scope, || {
                 let mut engine = Interpreter {
-                    program,
+                    program,args,
                     source,
                     output: std::io::stdout().lock(),
                 };
@@ -270,4 +272,34 @@ fn widened_arithmetic() {
         Err(Trap::Overflow)
     );
     assert_eq!(binary(Binary::Div, Int(0), Int(0)), Err(Trap::Zero));
+}
+
+pub fn fold(tree:&[TypedNode])->crate::diagnostic::Result<Expr<&'static str>>{
+    let mut data=vec![Value::Unit;tree.len()];
+    let mut i=0;
+    while i<tree.len(){
+        let node=&tree[i];
+        let v=match &node.expr{
+            Expr::Int(n)=>Ok(Value::Int(*n)),
+            Expr::Bool(b)=>Ok(Value::Bool(*b)),
+            Expr::Text(s)=>Ok(Value::Text(s.clone())),
+            Expr::Neg(a)=>narrow(-i128::from(data[*a].int())),
+            Expr::Not(a)=>Ok(Value::Bool(data[*a]==Value::Bool(false))),
+            Expr::Bin(Binary::And|Binary::Or,_,b)=>Ok(data[*b].clone()),
+            Expr::Bin(op,a,b)=>binary(*op,data[*a].clone(),data[*b].clone()),
+            _=>unreachable!("pure constant")
+        }.map_err(|_|crate::diagnostic::Error::at(node.span,"E222","constant arithmetic failed"))?;
+        if matches!(&v,Value::Text(s) if s.len()>4096){return Err(crate::diagnostic::Error::at(node.span,"E222","constant string exceeds 4096 bytes"))}
+        while let Some(end)=tree[i].shortcut{
+            if matches!((&tree[end].expr,&v),(Expr::Bin(Binary::And,..),Value::Bool(false))|(Expr::Bin(Binary::Or,..),Value::Bool(true))){i=end}else{break}
+        }
+        data[i]=v;
+        i+=1;
+    }
+    Ok(match data.pop().unwrap(){
+        Value::Int(n)=>Expr::Int(n),
+        Value::Bool(b)=>Expr::Bool(b),
+        Value::Text(s)=>Expr::Text(s),
+        _=>unreachable!("scalar constant")
+    })
 }

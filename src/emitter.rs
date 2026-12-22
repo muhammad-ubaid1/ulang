@@ -13,6 +13,7 @@ pub fn emit(program: &Program, source: &Source) -> String {
     rust.push_str(include_str!("input.rs"));
     rust.push_str("\n}\n");
     writeln!(rust, "const FILE: &str = {:?};", source.name).unwrap();
+    writeln!(rust,"const SOURCES:&[(usize,&str)]=&{:?};",source.units).unwrap();
     writeln!(rust, "const CALL_LIMIT: usize = {CALL_LIMIT};").unwrap();
     writeln!(rust, "fn main() {{ start(|| f{}(1)); }}", program.main).unwrap();
     emit_data::layouts(&mut rust, &program.records);

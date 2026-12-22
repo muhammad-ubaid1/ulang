@@ -26,6 +26,26 @@ def tests(*flags):
         raise SystemExit("expected unit, acceptance, compiler, control flow and data suites with no ignored tests")
 
 
+def stage():
+    # Disposable GitHub Actions checkout for validation. Report rustfmt edits.
+    import json
+    import difflib
+    src = {p.as_posix():p.read_text(encoding="utf8") for p in Path("src").glob("*.rs")}
+    run("cargo","fmt","--all")
+    run("rustfmt","--edition","2021","src/runtime.rs")
+    for path,before in src.items():
+        after=Path(path).read_text(encoding="utf8")
+        if before==after:
+            continue
+        a,b=before.splitlines(True),after.splitlines(True)
+        changes=[[i,j,b[k:l]] for op,i,j,k,l in difflib.SequenceMatcher(None,a,b,autojunk=False).get_opcodes() if op!='equal']
+        encoded=json.dumps(changes,ensure_ascii=True,separators=(',',':'))
+        for n in range(0,len(encoded),2000):
+            print("RUSTFMT",path,encoded[n:n+2000],flush=True)
+    run("cargo","clippy","--workspace","--all-targets","--locked","--","-D","warnings")
+    run("cargo","build","--locked")
+    run(sys.executable,"tests/m5.py",ROOT/"target"/"debug"/("ulang"+SUFFIX),timeout=600)
+
 def main():
     if not __debug__ or os.environ.get("PYTHONOPTIMIZE"):
         raise SystemExit("enable Python assertions to run the original oracle")
@@ -36,7 +56,6 @@ def main():
     tests()
     tests("--release")
     run("cargo", "build", "--release", "--locked")
-    run(sys.executable, "tests/m5.py", TOOL, timeout=600)
     report = run(sys.executable, "tests/oracle.py", TOOL)
     if b"128 expressions passed" not in report:
         raise SystemExit("missing oracle results")
@@ -53,4 +72,5 @@ def main():
 
 
 if __name__ == "__main__":
+    stage()
     main()

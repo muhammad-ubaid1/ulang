@@ -223,6 +223,7 @@ pub enum Tag {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Builtin {
+Args,ReadText,WriteText,Join,Exists,Env,Time,Random,Sorted,Search,Abs,Assert,
     ReadLine,
     ReadInt,
     ReadBool,
@@ -234,6 +235,18 @@ pub enum Builtin {
 impl Builtin {
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name {
+"args"=>Self::Args,
+"read_text"=>Self::ReadText,
+"write_text"=>Self::WriteText,
+"path_join"=>Self::Join,
+"exists"=>Self::Exists,
+"env"=>Self::Env,
+"unix_time"=>Self::Time,
+"random"=>Self::Random,
+"sorted"=>Self::Sorted,
+"search"=>Self::Search,
+"abs"=>Self::Abs,
+"assert"=>Self::Assert,
             "read_line" => Self::ReadLine,
             "read_int" => Self::ReadInt,
             "read_bool" => Self::ReadBool,

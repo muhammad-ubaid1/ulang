@@ -24,7 +24,11 @@ fn builtin_type(name: &str) -> bool {
             | "Set"
     )
 }
+#[cfg(test)]
 pub fn parse(tokens: Vec<Token<'_>>) -> Result<Program<&str>> {
+    parse_mode(tokens,false)
+}
+pub fn parse_mode(tokens:Vec<Token<'_>>,testing:bool)->Result<Program<&str>>{
     let records = tokens
         .windows(2)
         .filter(|pair| matches!(pair[0].text, "struct" | "enum") && pair[1].kind == Kind::Ident)
@@ -32,14 +36,16 @@ pub fn parse(tokens: Vec<Token<'_>>) -> Result<Program<&str>> {
         .collect();
     Parser {
         records,
+        constants:vec![],
         params: vec![],
         tokens,
         cursor: 0,
         tree: vec![],
     }
-    .program()
+    .program(testing)
 }
 struct Parser<'s> {
+    constants:Vec<(&'s str,Expr<&'s str>)>,
     records: Vec<&'s str>,
     params: Vec<&'s str>,
     tokens: Vec<Token<'s>>,
@@ -309,13 +315,29 @@ impl<'s> Parser<'s> {
             span: name.span,
         })
     }
-    fn program(mut self) -> Result<Program<&'s str>> {
+    fn constant(&mut self)->Result<()>{
+        let name=self.name()?;
+        if self.constants.iter().any(|(k,_)|*k==name.text){return Err(Error::at(name.span,"E222","duplicate constant"))}
+        let ty=if self.take(Kind::Colon){Some(self.ty(false)?)}else{None};
+        self.expect(Kind::Assign,"= after constant")?;
+        let nodes=self.expression(false)?;
+        let value=crate::typecheck::constant(nodes,ty)?;
+        self.constants.push((name.text,value));
+        Ok(())
+    }
+    fn program(mut self,testing:bool) -> Result<Program<&'s str>> {
         let mut functions = Vec::new();
         let mut records = vec![];
         let mut main = None;
         self.lines();
         while self.peek().kind != Kind::Eof {
             self.params.clear();
+            if self.word("const"){
+                self.constant()?;
+                if !self.take(Kind::Semicolon)&&!matches!(self.peek().kind,Kind::Newline|Kind::Eof){return Err(self.error("E108","expected constant separator"))}
+                self.lines();
+                continue;
+            }
             let is_enum = self.word("enum");
             if is_enum || self.word("struct") {
                 records.push(self.record(is_enum)?);
@@ -380,7 +402,7 @@ impl<'s> Parser<'s> {
             });
             self.lines();
         }
-        let main = main.ok_or_else(|| {
+        let main = main.or_else(||testing.then_some(0)).ok_or_else(|| {
             Error::at(
                 functions.first().map_or(self.peek().span, |f| f.span),
                 "E101",
@@ -399,10 +421,11 @@ impl<'s> Parser<'s> {
             return Err(self.error("E102", "block nesting limit reached"));
         }
         self.expect(Kind::LeftBrace, "{")?;
+        let base=self.constants.len();
         let mut body = vec![];
         self.lines();
         while !self.take(Kind::RightBrace) {
-            body.push(self.statement(depth + 1)?);
+            if self.word("const"){self.constant()?;}else{body.push(self.statement(depth + 1)?);}
             if !self.take(Kind::Semicolon)
                 && !matches!(
                     self.peek().kind,
@@ -413,6 +436,7 @@ impl<'s> Parser<'s> {
             }
             self.lines();
         }
+        self.constants.truncate(base);
         Ok(body)
     }
     fn expression(&mut self, inside: bool) -> Result<Vec<Node<&'s str>>> {
@@ -759,7 +783,8 @@ impl<'s> Parser<'s> {
                     if !types.is_empty() {
                         return Err(self.error("E218", "expected generic call or record literal"));
                     }
-                    self.push(Expr::Read(token.text), token.span)
+                    let value=self.constants.iter().rev().find(|(k,_)|*k==token.text).map_or(Expr::Read(token.text),|(_,v)|v.clone());
+                    self.push(value,token.span)
                 }
             }
             _ => return Err(self.error("E104", "expected an expression")),
