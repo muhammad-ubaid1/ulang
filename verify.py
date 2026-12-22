@@ -36,6 +36,7 @@ def main():
     tests()
     tests("--release")
     run("cargo", "build", "--release", "--locked")
+    run(sys.executable, "tests/m5.py", TOOL, timeout=600)
     report = run(sys.executable, "tests/oracle.py", TOOL)
     if b"128 expressions passed" not in report:
         raise SystemExit("missing oracle results")

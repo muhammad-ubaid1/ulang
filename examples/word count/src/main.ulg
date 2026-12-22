@@ -1,0 +1,14 @@
+import words
+
+fn main() {
+    let path = args().get(0).unwrap_or("input.txt")
+    match read_text(path) {
+        Ok(text) => print(words.count(text)),
+        Err(message) => print(message),
+    }
+}
+
+fn test_count() {
+    assert(words.count("one  two\nthree") == 3)
+    assert(words.count("") == 0)
+}
