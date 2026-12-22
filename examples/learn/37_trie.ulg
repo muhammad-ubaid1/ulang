@@ -1,0 +1,53 @@
+struct Node {
+    next: Map<String, Int>,
+    word: Bool
+}
+
+fn empty_node() -> Node {
+    return Node { next: Map<String, Int>(), word: false }
+}
+
+fn build(words: List<String>) -> List<Node> {
+    var nodes = [empty_node()]
+    for word in words {
+        var i = 0
+        for letter in word {
+            match nodes[i].next.get(letter) {
+                Some(child) => i = child,
+                None => {
+                    let child = nodes.len()
+                    nodes[i].next.insert(letter, child)
+                    nodes.push(empty_node())
+                    i = child
+                },
+            }
+        }
+        nodes[i].word = true
+    }
+    return nodes
+}
+
+fn contains(nodes: List<Node>, query: String) -> Bool {
+    var i = 0
+    for letter in query {
+        match nodes[i].next.get(letter) {
+            Some(child) => i = child,
+            None => return false,
+        }
+    }
+    return nodes[i].word
+}
+
+fn test_edges() {
+    let trie = build(["", "π", "π", "πx"])
+    assert(trie.len() == 3)
+    assert(contains(trie, "") && contains(trie, "π"))
+    assert(!contains(trie, "Π"))
+}
+
+fn main() {
+    let trie = build(["tea", "ten", "to", "π"])
+    var queries = args()
+    if queries.is_empty() { queries = ["ten", "te", "π", "toast"] }
+    for query in queries { print(contains(trie, query)) }
+}

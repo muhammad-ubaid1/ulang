@@ -594,6 +594,22 @@ fn main() {
 30
 ```
 
+### Beyond one next pointer
+
+Try the [binary traversal](learn/08-trees.md#34-traverse-a-binary-tree-in-order)
+after the chain example. A C node with two nullable child pointers becomes
+a record with two `Option<Int>` links into the same list. Reallocating
+storage during append leaves row numbers usable. Removing a row shifts later
+positions, so rebuild incoming links or keep a vacant slot. Reusing a slot
+can silently redirect an old link even if the index is in bounds.
+
+For a graph, put the outgoing IDs into a list at each vertex. The
+[BFS lesson](learn/09-graphs.md#40-measure-directed-distances-with-bfs)
+checks all IDs before traversal, including unreachable rows. In C you might
+use a pointer to shared mutable state for the visit flags. Here the search
+owns a local list of distances and returns it. A distance of −1 marks an
+unvisited vertex. Cycles share an ID rather than copies of the full vertex.
+
 ### Replace address identity deliberately
 
 The C list is valid while all three automatic objects remain alive. Its links are addresses. The ULang list owns the records in one table. A link identifies a logical slot. The cursor begins at slot 0, and None takes the place of a null terminator. The next field is just data and has no ownership effect on a second record.

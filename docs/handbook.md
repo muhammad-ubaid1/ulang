@@ -46,20 +46,22 @@ In a type signature `T`, `K` and `V` are placeholders for an element, key or val
 - [17. Files, environment and process data](#files-environment-and-process-data)
 - [18. Bit fields and masks](#bit-fields-and-masks)
 - [19. Binary search case study](#binary-search-case-study)
+- [20. Trees and search structures](#trees-and-search-structures)
+- [21. Graphs and paths](#graphs-and-paths)
 
 **Part V · Build and maintain a project**
 
-- [20. Modules and packages](#modules-and-packages)
-- [21. Projects and commands](#projects-and-commands)
-- [22. Testing and debugging](#testing-and-debugging)
-- [23. Diagnostic workflow](#diagnostic-workflow)
-- [24. Practical limits](#practical-limits)
+- [22. Modules and packages](#modules-and-packages)
+- [23. Projects and commands](#projects-and-commands)
+- [24. Testing and debugging](#testing-and-debugging)
+- [25. Diagnostic workflow](#diagnostic-workflow)
+- [26. Practical limits](#practical-limits)
 
 **Appendices**
 
-- [25. Operation index](#operation-index)
-- [26. Glossary](#glossary)
-- [27. Further reading](#further-reading)
+- [27. Operation index](#operation-index)
+- [28. Glossary](#glossary)
+- [29. Further reading](#further-reading)
 
 ### Find the right starting point
 
@@ -71,6 +73,8 @@ In a type signature `T`, `K` and `V` are placeholders for an element, key or val
 | Parse text without crashing | [Recoverable failures](#absence-errors-and-traps) |
 | Convert integers or work with flags | [Numbers](#expressions-and-numbers) and [bit fields](#bit-fields-and-masks) |
 | Choose a list, set, queue or table | [Collection selection](#choosing-a-collection) |
+| Organize a hierarchy or search keys | [Trees and search structures](#trees-and-search-structures) |
+| Compare routes or schedule dependencies | [Graphs and paths](#graphs-and-paths) |
 | Read and replace a file safely | [Files](#files-environment-and-process-data) |
 | Share code across files and test it | [Modules](#modules-and-packages) and [tests](#testing-and-debugging) |
 | Build a small complete application | [The basket project](tutorial.md#build-a-shopping-list-calculator) |
@@ -1011,6 +1015,126 @@ The algorithm takes logarithmically many element comparisons. That fact alone do
 
 [Back to contents](#contents)
 
+## Trees and search structures
+
+A hierarchy answers “what belongs under this item?” A search tree answers “which branch could still contain my key?” Both have roots and children, but the operations you need determine the rules you must maintain. This chapter compares six representations built from ordinary ULang types. [Lessons 33–38](learn/08-trees.md) contain the full programs, diagrams and exercises.
+
+### Pick a tree by operation
+
+| Your task | Representation and rule | Working example |
+|---|---|---|
+| Walk a folder hierarchy | Each record owns a list of children in display order. | [General tree](../examples/learn/33_tree.ulg) |
+| Keep two distinct child positions | Two `Option<Int>` fields identify rows. Only a missing link uses `None`. | [Binary tree](../examples/learn/34_binary_tree.ulg) |
+| Look up a number by comparing keys | Left descendants are smaller, right descendants larger. Ignore duplicate keys. | [Binary search tree](../examples/learn/35_search_tree.ulg) |
+| Repeatedly remove the least value | Pack levels into a list. A parent is no greater than its children. Keep duplicates. | [Min-heap](../examples/learn/36_min_heap.ulg) |
+| Share the beginning of several words | Each outgoing map key is one Unicode scalar. Mark terminal nodes independently of their children. | [Trie](../examples/learn/37_trie.ulg) |
+| Keep search paths short during insertion | Preserve search order and keep the heights of siblings within one level of each other. | [AVL tree](../examples/learn/38_avl.ulg) |
+
+### Decide who owns each node
+
+In a folder tree you can put `children: List<Folder>` directly in the record. The list gives the recursive type a finite layout. A field of type `Folder` inside `Folder` would need space for another entire folder indefinitely. Wrapping that inline field in `Option` still requires a finite payload layout.
+
+Value semantics matter when the same item appears in several places. Put the same child value into two folders and you have two independent copies. If a change to one item must be visible from every incoming link, put each record in a single table and refer to it by index. Keep that table in a `var` binding. A function that takes a table by value must return any updated version that its caller needs. The caller must retain that return value.
+
+With an indexed tree, a row number identifies a position, independently of the key stored there. In lesson 35 the key −1 is legal because the missing-child marker −1 is used only in the link fields. Never apply a sentinel directly to an index. For new designs, optional links let the type distinguish missing and present children. Recognize these three cases when loading an indexed tree.
+
+| Link | Meaning | Suggested action |
+|---|---|---|
+| `None` | No child on this side | End that branch. |
+| `Some(i)` with `nodes.get(i)` present | Candidate child | Check ownership and cycles before recursion. |
+| `Some(i)` with `nodes.get(i)` absent | Corrupt link | Report the parent row and offending index. |
+
+Bounds checks alone cannot establish that a table describes a tree. For a nonempty rooted tree, check that the root has no parent, every other row has exactly one incoming link and every row is reachable from the root. Count duplicate links separately. During validation, keep a visited set so an accidental cycle cannot make the check recurse forever. An empty tree needs an explicit empty-root convention. Appending preserves existing row numbers. Removing or sorting rows can change their meaning even if every index remains in bounds.
+
+### Choose when to visit a node
+
+Take the binary tree in lesson 34. Its root is 4, with children 2 and 6. Node 6 has a left child 5.
+
+| Walk | Rule | Order | Typical use |
+|---|---|---|---|
+| Preorder | Node, left, right | 4, 2, 6, 5 | Display parents before contents |
+| Inorder | Left, node, right | 2, 4, 5, 6 | Read keys in ascending order if the search invariant holds |
+| Postorder | Left, right, node | 2, 5, 6, 4 | Combine child totals before computing the parent total |
+| Level order | Queue the root and then each visited node's children | 4, 2, 6, 5 | Display one level at a time |
+
+The examples implement preorder on a general tree and inorder on a binary tree. To adapt the latter for postorder, append the current key only after both child calls have returned. To use level order on indexed nodes, start a queue with the root index. Skip `None` links and append each existing child, left before right. Lesson 40 shows how the same queue works when nodes can have multiple parents.
+
+### Balancing, priorities and word boundaries
+
+A binary search tree with n keys may take n comparisons to find the final key in an ascending insertion sequence. The AVL example stores heights and repairs the first changes in balance while recursive calls return. A right rotation promotes the left child. Its right subtree becomes the old root's left subtree. Those keys still fall between the two roots, which explains why the inorder sequence stays sorted. Recompute the demoted node's height before the promoted node's height. Run `ulang test examples/learn/38_avl.ulg` to check both single rotations and both double rotations.
+
+A heap answers a different question. You know the minimum is at index 0, but you cannot eliminate an entire side when searching for an arbitrary key. A heap works well when “take the next smallest item” is the main operation. A trie follows a path of symbols instead of comparing whole keys. In a dictionary containing tea and ten, a lookup for te can reach a node and still report false. To support prefix search, distinguish reaching the prefix node from finding a word marker there. Collect the marked descendants for completions.
+
+### Limits of these examples
+
+Count key comparisons separately from data movement. An AVL insertion follows a logarithmic path, yet returning nested values can copy subtrees. The instructional AVL program implements insertion and traversal only. Its list wrappers for optional children must contain zero or one root. A trie lookup follows one edge per scalar, but each map lookup can scan its entries. The heap uses a separate output list. Do not assume these implementations have the allocation behavior of a mutable pointer-based library.
+
+ULang counts `main` toward the limit of 64 active calls. The separate runtime nesting limit counts aggregate layers, including list wrappers, down to leaves. For a tall or externally supplied hierarchy, a table with an explicit work stack avoids one call per level. [Limits and portability](limitations.md) describes the remaining memory and input constraints.
+
+[Back to contents](#contents)
+
+## Graphs and paths
+
+Start by writing down the meaning of a vertex, the direction of an edge and the quantity you want to minimize. For a prerequisite graph, an edge points from a prerequisite to a task. For a road network, a one-way street and a two-way street require different rows. For a cable network, you might care about the whole construction budget, regardless of the distance from any particular site. [Lessons 39–44](learn/09-graphs.md) work through these decisions.
+
+### Pick a graph algorithm
+
+| Question | Required input | Result and example |
+|---|---|---|
+| Which sites can reach each other over two-way links? | Symmetric adjacency lists | [DFS](../examples/learn/39_components.ulg) returns component sizes in discovery order. |
+| How many steps from a start? | Directed or undirected edges of equal cost | [BFS](../examples/learn/40_bfs.ulg) returns hop counts, with −1 for unreachable vertices. |
+| What order respects every dependency? | Directed prerequisite edges | [Kahn's algorithm](../examples/learn/41_dag.ulg) returns a topological order or reports a cycle. |
+| Can every conflicting pair be placed in opposite groups? | Undirected edges | [Two-coloring](../examples/learn/42_bipartite.ulg) returns a Bool across all components. |
+| What is the cheapest route from a given source? | Directed adjacency lists of nonnegative weighted edges | [Dijkstra](../examples/learn/43_dijkstra.ulg) returns minimum costs from that source. |
+| How cheaply can I connect all the sites together? | Connected, undirected network | [Prim](../examples/learn/44_spanning_tree.ulg) returns a parent per vertex and the total cost. |
+
+A connected component of an undirected graph is a maximal group of mutually reachable vertices. Running the component example on one-way edges does not compute strongly connected components. Likewise, an existing visited mark can mean two paths meet. It is not by itself evidence of a directed cycle. The scheduling example checks whether every vertex can be processed after its prerequisites.
+
+### Reading an adjacency list or a matrix
+
+Imagine roads between three towns. The road from 0 to 1 costs 2, from 1 to 2 costs 2, and from 0 to 2 costs 3. All are two-way.
+
+```text
+Weighted neighbors                Matrix
+0   [(1, 2), (2, 3)]                  0  1  2
+1   [(0, 2), (2, 2)]              0   0  2  3
+2   [(0, 3), (1, 2)]              1   2  0  2
+                                  2   3  2  0
+```
+
+A weighted row is a `List<(Int, Int)>`. The first tuple field is the destination and the second is its weight. A list stores only the outgoing edges that exist. A matrix reserves one slot per ordered pair, including absent edges. The matrix example uses −1 for absence. A free road therefore has a distinct representation, 0. A matrix cell can hold only one cost. With parallel roads, keep the cheapest one if you only care about cost, or use a list if individual edge identities matter.
+
+For imported data, give external names stable numeric IDs and keep a separate reverse lookup. Check that every neighbor is in range, including neighbors in disconnected rows. For an undirected list, check reverse entries and their weights. For a matrix, validate **all** row lengths before touching `matrix[j][i]`. Then check symmetry. Decide whether duplicates, self-loops and zero weights make sense for the problem. Lessons 39 and 42 assume valid symmetric input. Lessons 40, 41 and 43 check vertex ranges. Lesson 44 validates its matrix shape and cost encoding before selecting edges.
+
+### Shortest routes or cheapest network
+
+Consider the three towns above. From 0 the shortest routes are the direct roads to 1 and 2. The distance list is 0, 2, 3. If you build those two roads, their combined cost is 5. A minimum spanning tree instead buys 0–1 and 1–2 for a total of 4. That decision raises the cost of traveling from 0 to 2 to 4. No algorithm failed. The two questions have different answers.
+
+You can reproduce the difference by changing only the input data in copies of the last two lessons.
+
+1. In the Dijkstra example replace the initializer for `edges` with `[[(1, 2), (2, 3)], [(0, 2), (2, 2)], [(0, 3), (1, 2)]]`. Keep the start at 0. Expect 0, 2 and 3.
+2. In the spanning tree example pass `[[0, 2, 3], [2, 0, 2], [3, 2, 0]]` to the first `show` in `main`. Expect 4, followed by the unchanged disconnected example.
+3. Compare the updates. Dijkstra adds the distance accumulated so far to the edge cost. Prim compares just the cost of crossing from the current tree to an unused vertex.
+
+A zero-cost edge is valid in both examples. Dijkstra requires nonnegative weights. Prim's algorithm in general can handle negative weights, but this particular encoding reserves −1 and rejects all smaller off-diagonal entries. Both programs check additions against the maximum Int. The shortest-path program rejects any attempted overflowing relaxation to an unfinished vertex, even if a different route might later be cheaper.
+
+### Recover a path and check an answer
+
+To turn the distance example into a route finder, keep a predecessor list initialized to −1. On each strict improvement of vertex v by way of u, assign `parent[v] = u`. After the search, reject an invalid destination and distinguish an unreachable destination from the start itself. Walk backward until the start and reverse the collected IDs. In lesson 43 the walk from 3 is 3, 1, 2, 0. Reading it forward gives 0 → 2 → 1 → 3, with cost 1 + 2 + 1. For externally supplied predecessor tables, stop on any invalid link or after at most the number of vertices.
+
+Use the following checks when adapting the code.
+
+- **Distances.** The source has distance 0. Every reachable vertex other than the source needs a path realizing its distance. No allowed edge from a reachable vertex can improve the reported answer.
+- **Dependency order.** Every vertex appears once. For every edge u → v, the position of u in the order is smaller than the position of v. Tied tasks may have more than one valid order.
+- **Coloring.** Every edge joins different colors, even in components disconnected from vertex 0. A self-loop makes that impossible.
+- **Spanning tree.** For n vertices there must be n − 1 edges, all connected and acyclic. Sum the chosen weights once each. These checks prove you have a tree of the stated cost. To check minimality on a small fixture, compare all possible spanning trees or use a second algorithm.
+
+### Work and storage
+
+Let V count vertices and E count stored adjacency entries. An undirected edge normally contributes two entries. The BFS, two-color and topological examples scan at most a constant number of passes over V + E entries. The component walk also checks a Set whose membership operations are linear in this implementation. The Dijkstra example scans up to V candidates on each of V rounds, plus the outgoing edges. The Prim example stores and scans a V by V matrix. These counts describe algorithm steps before ULang value copies and runtime checks. For much larger inputs, measure memory use, list copying and lookup costs with representative data.
+
+[Back to contents](#contents)
+
 # Part V · Build and maintain a project
 
 ## Modules and packages
@@ -1336,6 +1460,7 @@ Use Ctrl+F with the spelling in the first column. A name can have more than one 
 
 | Term | Meaning in ULang |
 |---|---|
+| Adjacency list | A list with one outgoing neighbor list per vertex. |
 | Argument | An expression supplied at a call, or a program data item passed by the shell. The context distinguishes them. |
 | Arity | Number of required function arguments, generic parameters or components. |
 | Binding | A name associated with a typed value in a scope. |
@@ -1343,12 +1468,14 @@ Use Ctrl+F with the spelling in the first column. A name can have more than one 
 | Byte | One octet, represented as an Int from 0 through 255 in Bytes. |
 | Checked arithmetic | An ordinary integer operation that traps when its mathematical result is outside the target range. |
 | Constructor | Syntax that produces a value such as Some(3) or a record literal. |
+| DAG | A directed acyclic graph. Edges cannot form a directed loop. |
 | Declaration | A source construct that introduces a name and its meaning. |
 | Entry | The root source file of a project, or the main function where execution starts. |
 | EOF | End of input. No more bytes are available from that stream. |
 | Expression | Code evaluated to obtain a value, potentially with effects. |
 | Generic | A declaration parameterized by one or more types. |
 | Half-open interval | An interval including the start and excluding the end. |
+| Heap | A complete tree with a parent-child priority rule, represented in lesson 36 by a list. |
 | Host | The operating system, architecture, libraries and tools on the machine running the compiler or program. |
 | Inference | Determining a type from an initializer and its expected context. |
 | Initializer | The expression that supplies a binding's first value. |
@@ -1369,13 +1496,14 @@ Use Ctrl+F with the spelling in the first column. A name can have more than one 
 | Span | A half-open range locating source text for diagnostics. |
 | Statement | A step such as a declaration, assignment, branch, loop, call, print or return. |
 | Trap | A defined runtime failure that stops execution. |
+| Trie | A tree whose paths represent prefixes. Marked nodes identify complete keys. |
 | Unicode scalar | A single Unicode code point other than a surrogate, possibly one part of a displayed character. |
 | Variant | One named alternative in a tagged type. |
 | Wrapping | Explicit reduction of an integer operation to the chosen width. |
 
 ## Further reading
 
-- [32 lessons and a final project](tutorial.md) for structured practice.
+- [44 lessons and a final project](tutorial.md) for structured practice.
 - [C developer guide](c-tutorial.md) for ten side-by-side ports and a module workshop.
 - [All examples](../examples/README.md) for complete programs and expected answers.
 - [Language specification](spec.md), [projects and numeric semantics](m5.md) and [EBNF](grammar.ebnf) for precise syntax and semantics.

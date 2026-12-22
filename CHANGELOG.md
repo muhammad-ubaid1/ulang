@@ -3,7 +3,10 @@
 ## Learning ULang — unreleased
 
 - Follow the [installation guide](docs/install.md) and work through
-  [32 lessons](docs/tutorial.md) with exercises, solutions and a module project.
+  [44 lessons](docs/tutorial.md) with exercises, solutions and a module project.
+- Added [tree lessons](docs/learn/08-trees.md) and [graph lessons](docs/learn/09-graphs.md)
+  with twelve runnable examples and boundary tests, from walking folders
+  to balancing AVL trees and connecting a network at minimum cost.
 - Look up language rules and library operations in the [handbook](docs/handbook.md).
   The [C guide](docs/c-tutorial.md) compares ten C11 programs with ULang ports.
 - The standard and extended suites now run the numbered examples, handbook

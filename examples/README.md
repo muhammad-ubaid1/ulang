@@ -6,7 +6,7 @@ Each comma in an output list below separates lines. Programs read no input unles
 
 ## Numbered course examples
 
-These examples follow [the beginner course](../docs/tutorial.md). Each row links the full source and the corresponding lesson. Run from the repository root. For example, `ulang interpret examples/learn/01_hello_world.ulg` prints `Hello, World!`. Lesson 26 needs standard input, 27 takes names, and 28 uses [input.txt](learn/input.txt). Lesson 32 also supports the test command.
+These examples follow [the beginner course](../docs/tutorial.md). Each row links the full source and the corresponding lesson. Run from the repository root. For example, `ulang interpret examples/learn/01_hello_world.ulg` prints `Hello, World!`. Lesson 26 needs standard input, 27 takes names, and 28 uses [input.txt](learn/input.txt). Lessons 32–44 support `ulang test`. For [tree examples](../docs/learn/08-trees.md) and [graph examples](../docs/learn/09-graphs.md) the linked lessons include diagrams, exact output and exercises. Lesson 37 accepts optional words to look up.
 
 | Program | Lesson |
 |---|---|
@@ -42,6 +42,18 @@ These examples follow [the beginner course](../docs/tutorial.md). Each row links
 | [30_generics.ulg](learn/30_generics.ulg) | [30 · Reuse code across types](../docs/learn/07-design.md#30-reuse-code-across-types) |
 | [31_linked_list.ulg](learn/31_linked_list.ulg) | [31 · Link records with indices](../docs/learn/07-design.md#31-link-records-with-indices) |
 | [32_tests.ulg](learn/32_tests.ulg) | [32 · Write tests before changing a rule](../docs/learn/07-design.md#32-write-tests-before-changing-a-rule) |
+| [33_tree.ulg](learn/33_tree.ulg) | [33 · Walk a folder tree](../docs/learn/08-trees.md#33-walk-a-folder-tree) |
+| [34_binary_tree.ulg](learn/34_binary_tree.ulg) | [34 · Traverse a binary tree in order](../docs/learn/08-trees.md#34-traverse-a-binary-tree-in-order) |
+| [35_search_tree.ulg](learn/35_search_tree.ulg) | [35 · Build and query a binary search tree](../docs/learn/08-trees.md#35-build-and-query-a-binary-search-tree) |
+| [36_min_heap.ulg](learn/36_min_heap.ulg) | [36 · Sort with a binary min heap](../docs/learn/08-trees.md#36-sort-with-a-binary-min-heap) |
+| [37_trie.ulg](learn/37_trie.ulg) | [37 · Share prefixes with a trie](../docs/learn/08-trees.md#37-share-prefixes-with-a-trie) |
+| [38_avl.ulg](learn/38_avl.ulg) | [38 · Rebalance an AVL search tree](../docs/learn/08-trees.md#38-rebalance-an-avl-search-tree) |
+| [39_components.ulg](learn/39_components.ulg) | [39 · Find connected components with DFS](../docs/learn/09-graphs.md#39-find-connected-components-with-dfs) |
+| [40_bfs.ulg](learn/40_bfs.ulg) | [40 · Measure directed distances with BFS](../docs/learn/09-graphs.md#40-measure-directed-distances-with-bfs) |
+| [41_dag.ulg](learn/41_dag.ulg) | [41 · Order a DAG and detect cycles](../docs/learn/09-graphs.md#41-order-a-dag-and-detect-cycles) |
+| [42_bipartite.ulg](learn/42_bipartite.ulg) | [42 · Test whether a graph is bipartite](../docs/learn/09-graphs.md#42-test-whether-a-graph-is-bipartite) |
+| [43_dijkstra.ulg](learn/43_dijkstra.ulg) | [43 · Find weighted shortest paths with Dijkstra](../docs/learn/09-graphs.md#43-find-weighted-shortest-paths-with-dijkstra) |
+| [44_spanning_tree.ulg](learn/44_spanning_tree.ulg) | [44 · Connect a network with a minimum spanning tree](../docs/learn/09-graphs.md#44-connect-a-network-with-a-minimum-spanning-tree) |
 
 ## More standalone examples
 

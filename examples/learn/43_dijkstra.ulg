@@ -1,0 +1,62 @@
+// Each edge is (destination, cost). Distances of -1 mean unreachable.
+fn distances(edges: List<List<(Int, Int)>>, start: Int) -> Result<List<Int>, String> {
+    let n = edges.len()
+    if start < 0 || start >= n { return Err("invalid start") }
+    var best: List<Int> = []
+    var done: List<Bool> = []
+    for row in edges {
+        for edge in row {
+            if edge.0 < 0 || edge.0 >= n { return Err("invalid edge") }
+            if edge.1 < 0 { return Err("negative cost") }
+        }
+        best.push(-1)
+        done.push(false)
+    }
+    best[start] = 0
+    for step in 0..n {
+        var u = -1
+        for i in 0..n {
+            if done[i] || best[i] == -1 { continue }
+            if u == -1 || best[i] < best[u] { u = i }
+        }
+        if u == -1 { break }
+        done[u] = true
+        for edge in edges[u] {
+            let v = edge.0
+            if done[v] { continue }
+            if edge.1 > 9223372036854775807 - best[u] {
+                return Err("distance overflow")
+            }
+            let candidate = best[u] + edge.1
+            if best[v] == -1 || candidate < best[v] {
+                best[v] = candidate
+            }
+        }
+    }
+    return Ok(best)
+}
+
+fn test_edges() {
+    let negative: Result<List<Int>, String> = Err("negative cost")
+    assert(distances([[(0, -1)]], 0) == negative)
+    let zero: Result<List<Int>, String> = Ok([0, 0])
+    assert(distances([[(1, 2), (1, 0)], [(0, 1)]], 0) == zero)
+    let overflow: Result<List<Int>, String> = Err("distance overflow")
+    assert(distances([[(1, 9223372036854775807)], [(2, 1)], []], 0) == overflow)
+}
+
+fn main() {
+    let edges: List<List<(Int, Int)>> = [
+    [(1, 8), (2, 1)],
+    [(3, 1)],
+    [(1, 2), (3, 7)],
+    [],
+    []
+    ]
+    match distances(edges, 0) {
+        Ok(costs) => {
+            for cost in costs { print(cost) }
+        },
+        Err(reason) => print(reason),
+    }
+}

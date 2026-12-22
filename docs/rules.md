@@ -82,7 +82,8 @@ rejection before execution.
 | ARG-01 | Post-M6 | Program arguments | valid U+FFFD | invalid first or later argument before side effects | integrity.py | Verified | Verified |
 | OUTPUT-01 | Post-M6 | Tool behavior | format a link target | read-only source, export and binary | integrity.py, m5.py | CLI only | CLI only |
 | DOC-03 | Post-M6 | [Handbook](handbook.md) | six gallery programs and basket project | invalid price, empty input, missing directory | guide.py | Verified on Linux | Verified on Linux |
-| DOC-04 | Post-M6 | [Lessons](tutorial.md) | 32 programs, 37 cases | EOF, invalid input, missing file, absent argument | lessons.py | Verified on Linux | Verified on Linux |
+| DOC-04 | Post-M6 | [Lessons](tutorial.md) | 44 programs, 50 cases | EOF, invalid input, missing file, absent argument | lessons.py | Verified on Linux | Verified on Linux |
 | DOC-05 | Post-M6 | [Book](handbook.md) | 16 named listings with outputs | conversion failure, input endings, exact saved bytes | handbook.py | Verified on Linux | Verified on Linux |
 | DOC-06 | Post-M6 | [Ports](c-tutorial.md) | ten C11 and ULang pairs | empty file, bad data, missing input, range | porting.py | Verified on Linux | Verified on Linux |
 | DOC-07 | Post-M6 | [Expanded README](../README.md#language-tour) | 17 listings including a recursive tree and cyclic graph | ticket balance, immutable assignment, test boundary, overflow | [README walkthrough](../STATUS.md#readme-verification) | Checked on Linux | Both modes on Linux |
+| DOC-08 | Post-M6 | [Trees](learn/08-trees.md) and [graphs](learn/09-graphs.md) | 12 runnable structures and algorithms | missing keys, rotations, cycles, disconnection, overflow | lessons.py, examples/learn/33–44 | Verified on Linux | Both modes on Linux |

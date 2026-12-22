@@ -1,0 +1,54 @@
+// Each edge goes from a prerequisite to a dependent task.
+fn order(edges: List<List<Int>>) -> Result<List<Int>, String> {
+    let n = edges.len()
+    var incoming: List<Int> = []
+    for i in 0..n { incoming.push(0) }
+    for row in edges {
+        for v in row {
+            if v < 0 || v >= n { return Err("invalid edge") }
+            incoming[v] = incoming[v] + 1
+        }
+    }
+    var ready: List<Int> = []
+    for i in 0..n {
+        if incoming[i] == 0 { ready.push(i) }
+    }
+    var head = 0
+    while head < ready.len() {
+        let u = ready[head]
+        head = head + 1
+        for v in edges[u] {
+            incoming[v] = incoming[v] - 1
+            if incoming[v] == 0 { ready.push(v) }
+        }
+    }
+    if ready.len() != n { return Err("cycle") }
+    return Ok(ready)
+}
+
+fn test_edges() {
+    let empty: Result<List<Int>, String> = Ok([])
+    assert(order([]) == empty)
+    let self_loop: Result<List<Int>, String> = Err("cycle")
+    assert(order([[0]]) == self_loop)
+    let partial: Result<List<Int>, String> = Err("cycle")
+    assert(order([[], [2], [1]]) == partial)
+    let bad_edge: Result<List<Int>, String> = Err("invalid edge")
+    assert(order([[3]]) == bad_edge)
+    let join: Result<List<Int>, String> = Ok([0, 1, 2])
+    assert(order([[2], [2], []]) == join)
+}
+
+fn show(edges: List<List<Int>>) {
+    match order(edges) {
+        Ok(tasks) => {
+            for task in tasks { print(task) }
+        },
+        Err(reason) => print(reason),
+    }
+}
+
+fn main() {
+    show([[1, 2], [3], [3], []])
+    show([[1], [0]])
+}

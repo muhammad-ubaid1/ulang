@@ -2,7 +2,7 @@
 
 **[Install ULang](install.md) · [Begin lesson 01](learn/01-first-program.md) · [Find a language feature](handbook.md)**
 
-Start here if you have never written a program. You will first print one line, then decide what to print, repeat work, give that work a name and organize growing amounts of data. By the end you will have a calculator split across two source files with tests and a standalone executable. You can complete one lesson at a time.
+Start here if you have never written a program. You will first print one line, then decide what to print, repeat work, give that work a name and organize growing amounts of data. After lesson 32 you can explore [trees](learn/08-trees.md) and [graphs](learn/09-graphs.md) or skip ahead to the [final project](#build-a-shopping-list-calculator). By the end you will have a calculator split across two source files with tests and a standalone executable. You can complete one lesson at a time.
 
 ## How to use this book
 
@@ -81,7 +81,25 @@ Model possible states, reuse code across types, and test behavior.
 - [31 · Link records with indices](learn/07-design.md#31-link-records-with-indices) — Represent the next item using an optional position in a list.
 - [32 · Write tests before changing a rule](learn/07-design.md#32-write-tests-before-changing-a-rule) — Protect the exact point at which a delivery fee becomes free.
 
-### Part 8 · [Build a shopping list calculator](#build-a-shopping-list-calculator)
+### Part 8 · [Trees and search structures](learn/08-trees.md)
+
+- [33 · Walk a folder tree](learn/08-trees.md#33-walk-a-folder-tree) — Visit a parent before all of its children and count the folders.
+- [34 · Traverse a binary tree in order](learn/08-trees.md#34-traverse-a-binary-tree-in-order) — Use optional links to keep left and right positions distinct.
+- [35 · Build and query a binary search tree](learn/08-trees.md#35-build-and-query-a-binary-search-tree) — Insert unsorted keys, ignore duplicates and answer membership queries.
+- [36 · Sort with a binary min heap](learn/08-trees.md#36-sort-with-a-binary-min-heap) — Keep the smallest item at the root and remove items in priority order.
+- [37 · Share prefixes with a trie](learn/08-trees.md#37-share-prefixes-with-a-trie) — Store words one Unicode scalar at a time and distinguish words from prefixes.
+- [38 · Rebalance an AVL search tree](learn/08-trees.md#38-rebalance-an-avl-search-tree) — Repair a search tree after insertion while keeping its keys in order.
+
+### Part 9 · [Graphs and paths](learn/09-graphs.md)
+
+- [39 · Find connected components with DFS](learn/09-graphs.md#39-find-connected-components-with-dfs) — Count the vertices in each connected part of an undirected graph.
+- [40 · Measure directed distances with BFS](learn/09-graphs.md#40-measure-directed-distances-with-bfs) — Find the fewest edges from one starting point, even with a cycle.
+- [41 · Order a DAG and detect cycles](learn/09-graphs.md#41-order-a-dag-and-detect-cycles) — Schedule tasks only after all their prerequisites have finished.
+- [42 · Test whether a graph is bipartite](learn/09-graphs.md#42-test-whether-a-graph-is-bipartite) — Divide vertices into two groups so that each edge crosses groups.
+- [43 · Find weighted shortest paths with Dijkstra](learn/09-graphs.md#43-find-weighted-shortest-paths-with-dijkstra) — Compare routes by total cost when an extra hop can be cheaper.
+- [44 · Connect a network with a minimum spanning tree](learn/09-graphs.md#44-connect-a-network-with-a-minimum-spanning-tree) — Choose a minimum-cost set of cables that connects every site.
+
+### Part 10 · [Build a shopping list calculator](#build-a-shopping-list-calculator)
 
 Combine the ideas above in a project. Start with three prices in one file. Move the calculation into a public function in a second module. Parse input, handle errors, test both paths and compile the program. The [C developer guide](c-tutorial.md) and [handbook](handbook.md) cover additional details when you want to go deeper.
 

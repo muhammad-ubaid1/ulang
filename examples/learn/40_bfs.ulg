@@ -1,0 +1,47 @@
+// -1 means unreachable. Reject invalid vertices before traversal.
+fn hops(edges: List<List<Int>>, start: Int) -> Result<List<Int>, String> {
+    let n = edges.len()
+    if start < 0 || start >= n { return Err("invalid start") }
+    var distance: List<Int> = []
+    for row in edges {
+        for v in row {
+            if v < 0 || v >= n { return Err("invalid edge") }
+        }
+        distance.push(-1)
+    }
+    distance[start] = 0
+    var queue = [start]
+    var head = 0
+    while head < queue.len() {
+        let u = queue[head]
+        head = head + 1
+        for v in edges[u] {
+            if distance[v] == -1 {
+                distance[v] = distance[u] + 1
+                queue.push(v)
+            }
+        }
+    }
+    return Ok(distance)
+}
+
+fn test_edges() {
+    let bad_start: Result<List<Int>, String> = Err("invalid start")
+    assert(hops([], 0) == bad_start)
+    let bad_edge: Result<List<Int>, String> = Err("invalid edge")
+    assert(hops([[], [-1]], 0) == bad_edge)
+    let reverse: Result<List<Int>, String> = Ok([-1, 0])
+    assert(hops([[1], []], 1) == reverse)
+    let loop: Result<List<Int>, String> = Ok([0])
+    assert(hops([[0]], 0) == loop)
+}
+
+fn main() {
+    let edges: List<List<Int>> = [[1, 2], [3], [0, 3], [4], [], []]
+    match hops(edges, 0) {
+        Ok(distances) => {
+            for d in distances { print(d) }
+        },
+        Err(reason) => print(reason),
+    }
+}

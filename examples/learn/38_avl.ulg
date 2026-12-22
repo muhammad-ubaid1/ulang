@@ -1,0 +1,92 @@
+// Each subtree is [] or [one root]. Height counts nodes.
+struct Node {
+    key: Int,
+    height: Int,
+    left: List<Node>,
+    right: List<Node>
+}
+
+fn height(tree: List<Node>) -> Int {
+    if tree.is_empty() { return 0 }
+    return tree[0].height
+}
+
+fn make(key: Int, left: List<Node>, right: List<Node>) -> Node {
+    var h = height(left)
+    if height(right) > h { h = height(right) }
+    return Node { key: key, height: h + 1, left: left, right: right }
+}
+
+fn rotate_right(root: Node) -> Node {
+    let pivot = root.left[0]
+    let lower = make(root.key, pivot.right, root.right)
+    return make(pivot.key, pivot.left, [lower])
+}
+
+fn rotate_left(root: Node) -> Node {
+    let pivot = root.right[0]
+    let lower = make(root.key, root.left, pivot.left)
+    return make(pivot.key, [lower], pivot.right)
+}
+
+fn balance(root: Node) -> Node {
+    let gap = height(root.left) - height(root.right)
+    if gap > 1 {
+        let child = root.left[0]
+        if height(child.right) > height(child.left) {
+            return rotate_right(make(root.key, [rotate_left(child)], root.right))
+        }
+        return rotate_right(root)
+    }
+    if gap < -1 {
+        let child = root.right[0]
+        if height(child.left) > height(child.right) {
+            return rotate_left(make(root.key, root.left, [rotate_right(child)]))
+        }
+        return rotate_left(root)
+    }
+    return root
+}
+
+fn insert(tree: List<Node>, key: Int) -> List<Node> {
+    if tree.is_empty() { return [make(key, [], [])] }
+    let root = tree[0]
+    if key == root.key { return tree }
+    if key < root.key {
+        let left = insert(root.left, key)
+        return [balance(make(root.key, left, root.right))]
+    }
+    let right = insert(root.right, key)
+    return [balance(make(root.key, root.left, right))]
+}
+
+fn build(keys: List<Int>) -> List<Node> {
+    var tree: List<Node> = []
+    for key in keys { tree = insert(tree, key) }
+    return tree
+}
+
+fn inorder(tree: List<Node>) {
+    if tree.is_empty() { return }
+    inorder(tree[0].left)
+    print(tree[0].key)
+    inorder(tree[0].right)
+}
+
+fn test_edges() {
+    assert(height(build([])) == 0)
+    let expected = make(2, [make(1, [], [])], [make(3, [], [])])
+    for keys in [[3, 2, 1], [1, 2, 3], [3, 1, 2], [1, 3, 2]] {
+        assert(build(keys) == [expected])
+    }
+    let larger = build([1, 2, 3, 4, 5, 6, 7, 4])
+    assert(height(larger) == 3 && larger[0].key == 4)
+    assert(larger[0].left[0].right[0].key == 3)
+}
+
+fn main() {
+    let tree = build([30, 10, 20])
+    print(tree[0].key)
+    print(height(tree))
+    inorder(tree)
+}

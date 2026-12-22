@@ -1,0 +1,32 @@
+// Undirected edges must be listed at both ends.
+fn sizes(edges: List<List<Int>>) -> List<Int> {
+    var seen = Set<Int>()
+    var counts: List<Int> = []
+    for start in 0..edges.len() {
+        if seen.contains(start) { continue }
+        var stack = [start]
+        var size = 0
+        while !stack.is_empty() {
+            let u = stack.pop().unwrap_or(-1)
+            if seen.insert(u) {
+                size = size + 1
+                for v in edges[u] {
+                    if !seen.contains(v) { stack.push(v) }
+                }
+            }
+        }
+        counts.push(size)
+    }
+    return counts
+}
+
+fn test_edges() {
+    assert(sizes([]).is_empty())
+    assert(sizes([[], []]) == [1, 1])
+    assert(sizes([[0, 1, 1], [0, 0]]) == [2])
+}
+
+fn main() {
+    let edges: List<List<Int>> = [[1, 2], [0, 2], [0, 1], [4], [3], []]
+    for count in sizes(edges) { print(count) }
+}

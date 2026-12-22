@@ -47,6 +47,19 @@ CASES = {
     "30_generics": [([], "", "7\nready\n")],
     "31_linked_list": [([], "", "Ada\nLin\nSam\n")],
     "32_tests": [([], "", "150\n")],
+    "33_tree": [([], "", "root\nnotes\nphotos\ntrip\nmusic\n5\n")],
+    "34_binary_tree": [([], "", "2\n4\n5\n6\n")],
+    "35_search_tree": [([], "", "5\ntrue\nfalse\n")],
+    "36_min_heap": [([], "", "1\n2\n2\n5\n8\n")],
+    "37_trie": [([], "", "true\nfalse\ntrue\nfalse\n"),
+                (["tea", "to", "te", "π", ""], "", "true\ntrue\nfalse\ntrue\nfalse\n")],
+    "38_avl": [([], "", "20\n2\n10\n20\n30\n")],
+    "39_components": [([], "", "3\n2\n1\n")],
+    "40_bfs": [([], "", "0\n1\n1\n2\n3\n-1\n")],
+    "41_dag": [([], "", "0\n1\n2\n3\ncycle\n")],
+    "42_bipartite": [([], "", "true\nfalse\n")],
+    "43_dijkstra": [([], "", "0\n3\n1\n4\n-1\n")],
+    "44_spanning_tree": [([], "", "4\ndisconnected\n")],
 }
 
 
@@ -86,6 +99,8 @@ def run(folder):
         expect(folder, [TOOL, "check", source])
         if name == "32_tests":
             expect(folder, [TOOL, "test", source], output="ok test_regular\nok test_boundary\n")
+        if 33 <= int(name[:2]) <= 44:
+            expect(folder, [TOOL, "test", source], output="ok test_edges\n")
         for mode in ["interpret", "debug", "release"]:
             if mode == "interpret":
                 command = [TOOL, "interpret", source, "--"]

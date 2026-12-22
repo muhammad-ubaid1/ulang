@@ -51,9 +51,13 @@ python3 tests/guide.py target/release/ulang
 ```
 
 - [Lessons](tutorial.md) must have the same source as their numbered files
-  and display the independently specified answer. There are 32 programs
-  and 37 combinations of arguments, files and input, including malformed
-  input, EOF and missing files. Lesson 32 also runs through `ulang test`.
+  and display the independently specified answer. There are 44 programs
+  and 50 combinations of arguments, files and input, including malformed
+  input, EOF and missing files. Lessons 32–44 also run through `ulang test`.
+  The tree and graph programs each define `test_edges`. These checks include
+  empty inputs, duplicate keys, all four AVL rotations, cycles, unreachable
+  vertices, invalid costs and exact spanning-tree parents. Lesson 37 also
+  runs with command-line queries including Unicode and an empty string.
 - The [handbook](handbook.md) has 16 named programs. The runner matches
   each displayed output, supplies the input form and checks the saved
   note byte for byte.

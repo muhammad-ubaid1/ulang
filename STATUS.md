@@ -1,11 +1,61 @@
 # ULang 0.1.0 — learning materials and verification
 
-The [installation guide](docs/install.md), [32 lessons and basket project](docs/tutorial.md),
+The [installation guide](docs/install.md), [44 lessons and basket project](docs/tutorial.md),
 [handbook](docs/handbook.md) and [C migration guide](docs/c-tutorial.md)
 cover the post-M6 language. This update changes documentation, examples
 and verification. Compiler behavior and the source-based release status are unchanged.
 
+## Trees and graphs in lessons 33–44
+
+[Part 8](docs/learn/08-trees.md) and [Part 9](docs/learn/09-graphs.md)
+add six tree programs and six graph programs to `examples/learn`.
+The README, handbook, course, gallery, C guide, index, changelog and test
+documentation point to the new material. The basket project follows
+lesson 44. These programs use existing language features.
+
+On Cloud Debian 13 x86-64, the expanded `tests/lessons.py` cases passed
+with both compiler profiles. The counts below are per profile. Each case
+ran in the interpreter and in unoptimized and optimized standalone binaries.
+The test command runs the embedded checks separately.
+
+| Focused check | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Example cases across 44 lessons | 50 | 0 | 0 |
+| Of those, new tree and graph cases | 13 | 0 | 0 |
+| New files passing `ulang test` | 12 | 0 | 0 |
+
+Run `cargo fmt --all` and `sh verify.sh` for the standard suite.
+For a focused check after building both compiler profiles, run
+
+```sh
+python3 tests/lessons.py target/debug/ulang
+python3 tests/lessons.py target/release/ulang
+mkdir -p target/structures
+./target/release/ulang test examples/learn/38_avl.ulg
+./target/release/ulang build examples/learn/44_spanning_tree.ulg --release -o target/structures/network
+./target/structures/network
+```
+
+The AVL test printed `ok test_edges`. The optimized network program printed
+`4` and `disconnected` on separate lines. A separate Cloud check compared
+the graph functions against independent answers on all 64 undirected
+simple graphs with four vertices and all 64 directed graphs with three
+vertices and no self-loops. For weighted checks it assigned one bounded
+nonnegative cost per edge in each fixture. All three execution modes passed.
+This extra enumeration was a one-time check. CI runs the numbered examples
+and their embedded tests.
+
+The graph lessons use small in-memory inputs. Lessons 39 and 42 assume
+valid undirected adjacency lists. The AVL example covers insertion and
+rotation. Deletion and a library API remain outside the examples.
+A useful next exercise is reconstructing paths from the distance tables
+using the [handbook procedure](docs/handbook.md#recover-a-path-and-check-an-answer).
+See [Actions](https://github.com/muhammad-ubaid1/ulang/actions) for results
+on each pushed revision.
+
 ## README verification
+
+These results describe the previous README update at `1b20ca6`.
 
 The [README](README.md) now walks through setup, control flow, data
 structures, error handling and project development. This documentation
@@ -41,7 +91,7 @@ mkdir -p target/readme
 The executable printed `14` and `true` on separate lines. The remaining
 installation check is a manual walkthrough on a fresh Windows machine.
 
-## Learning materials checked on Cloud Linux
+## Earlier 32-lesson course verification
 
 On Debian 13 x86-64, ran `cargo fmt --all` and `sh verify.sh`. The first
 complete run included the course and ports. It passed 134 Rust tests and

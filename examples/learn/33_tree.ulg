@@ -1,0 +1,30 @@
+struct Folder {
+    name: String,
+    children: List<Folder>
+}
+
+fn leaf(name: String) -> Folder {
+    return Folder { name: name, children: [] }
+}
+
+fn preorder(folder: Folder) -> List<String> {
+    var names = [folder.name]
+    for child in folder.children {
+        for name in preorder(child) { names.push(name) }
+    }
+    return names
+}
+
+fn test_edges() {
+    assert(leaf("empty").children.is_empty())
+    let group = Folder { name: "root", children: [leaf("x"), leaf("y")] }
+    assert(preorder(group) == ["root", "x", "y"])
+}
+
+fn main() {
+    let photos = Folder { name: "photos", children: [leaf("trip")] }
+    let root = Folder { name: "root", children: [leaf("notes"), photos, leaf("music")] }
+    let names = preorder(root)
+    for name in names { print(name) }
+    print(names.len())
+}

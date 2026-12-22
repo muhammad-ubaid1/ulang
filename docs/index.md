@@ -1,6 +1,6 @@
 # ULang specification index
 
-Start with [installation](install.md), the [32 lessons and a project](tutorial.md)
+Start with [installation](install.md), the [44 lessons and a project](tutorial.md)
 or the [ten C11 ports and migration workshop](c-tutorial.md). The
 [handbook](handbook.md) explains programming techniques and library behavior.
 Use the [operation index](handbook.md#operation-index) to look up a name,
@@ -27,6 +27,8 @@ candidate. The [plan](../LANGUAGE_PLAN.md) also contains future work.
 | Enums, Option, Result, match and propagation | [Tagged values](spec.md#tagged-values) | [Checked division](../examples/divide.ulg) |
 | Type parameters | [Generic declarations](spec.md#generic-declarations) | [Generic example](../README.md#reusing-a-function-across-types) |
 | Map and Set | [Ordered collections](spec.md#ordered-collections) | [Word frequencies](../examples/word_frequency.ulg) |
+| General trees, binary trees, BSTs, heaps, tries and AVL rotations | [Tree guide](handbook.md#trees-and-search-structures) | [Lessons 33–38](learn/08-trees.md) |
+| Components, BFS, DAGs, two-coloring, shortest paths and spanning trees | [Graph guide](handbook.md#graphs-and-paths) | [Lessons 39–44](learn/09-graphs.md) |
 | Input and library functions | [Typed input](spec.md#typed-input) and [library](m5.md#standard-library) | [File input](../examples/word%20count/src/main.ulg) |
 | Modules, visibility and dependencies | [Source units](m5.md#source-units) | [Manifest](../examples/word%20count/ULang.toml) |
 

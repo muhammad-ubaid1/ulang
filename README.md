@@ -9,7 +9,7 @@ interpreter, then compile the same source to a native Windows or Linux executabl
 [Projects](#create-a-project-and-run-tests) · [Commands](#command-reference) ·
 [Troubleshooting](#troubleshooting) · [Documentation](#learn-ulang)
 
-[32 lessons](docs/tutorial.md) · [Handbook](docs/handbook.md) · [For C developers](docs/c-tutorial.md) · [Examples](examples/README.md)
+[44 lessons](docs/tutorial.md) · [Handbook](docs/handbook.md) · [For C developers](docs/c-tutorial.md) · [Examples](examples/README.md)
 
 **Current status** · M6 release candidate · `ulang 0.1.0` · Windows x64 and Linux x86-64 ·
 [MIT](LICENSE) · [Build and test results](https://github.com/muhammad-ubaid1/ulang/actions)
@@ -112,7 +112,7 @@ are relative to the repository root.
 
 ## Learn ULang
 
-The [beginner course](docs/tutorial.md) has 32 programs with expected output,
+The [beginner course](docs/tutorial.md) has 44 programs with expected output,
 exercises and solutions. The [example gallery](examples/README.md) links
 each lesson to its source. For quick answers, use the [handbook](docs/handbook.md),
 [operation index](docs/handbook.md#operation-index) or [error catalogue](docs/errors.md).
@@ -126,6 +126,8 @@ each lesson to its source. For quick answers, use the [handbook](docs/handbook.m
 | [19–23 Data structures](docs/learn/05-structures.md) | Handle missing entries, use stacks, queues, sets and maps |
 | [24–28 Input and output](docs/learn/06-io.md) | Process Unicode, errors, stdin, arguments and files |
 | [29–32 Program design](docs/learn/07-design.md) | Use enums, generic types, linked lists and tests |
+| [33–38 Trees](docs/learn/08-trees.md) | Walk a hierarchy, search by key, sort with a heap, share prefixes and rebalance an AVL tree |
+| [39–44 Graphs](docs/learn/09-graphs.md) | Find components, distances, schedules, two-colorings, shortest paths and spanning trees |
 | [Final project](docs/tutorial.md#build-a-shopping-list-calculator) | Build and test a two-module calculator |
 
 Coming from C? [From C to ULang](docs/c-tutorial.md) compares ten C11
@@ -377,6 +379,31 @@ scores by position. Changing `player.score` leaves `original.score` alone.
 Function parameters also receive independent values.
 
 ## Trees and graphs
+
+The following examples introduce the two representations. To study an
+algorithm in detail, open its lesson for the full source, a hand trace,
+an exercise and a test. These are programs written in ULang using records
+and collections. They require no additional libraries.
+
+| Tree lessons | Graph lessons |
+|---|---|
+| [33 · General tree and preorder](docs/learn/08-trees.md#33-walk-a-folder-tree) | [39 · Undirected components](docs/learn/09-graphs.md#39-find-connected-components-with-dfs) |
+| [34 · Binary tree and inorder](docs/learn/08-trees.md#34-traverse-a-binary-tree-in-order) | [40 · Directed distances](docs/learn/09-graphs.md#40-measure-directed-distances-with-bfs) |
+| [35 · Binary search tree](docs/learn/08-trees.md#35-build-and-query-a-binary-search-tree) | [41 · DAG scheduling](docs/learn/09-graphs.md#41-order-a-dag-and-detect-cycles) |
+| [36 · Binary min-heap](docs/learn/08-trees.md#36-sort-with-a-binary-min-heap) | [42 · Bipartite graphs](docs/learn/09-graphs.md#42-test-whether-a-graph-is-bipartite) |
+| [37 · Unicode trie](docs/learn/08-trees.md#37-share-prefixes-with-a-trie) | [43 · Dijkstra shortest paths](docs/learn/09-graphs.md#43-find-weighted-shortest-paths-with-dijkstra) |
+| [38 · AVL rotations](docs/learn/08-trees.md#38-rebalance-an-avl-search-tree) | [44 · Prim minimum spanning tree](docs/learn/09-graphs.md#44-connect-a-network-with-a-minimum-spanning-tree) |
+
+```sh
+ulang run examples/learn/38_avl.ulg
+ulang test examples/learn/38_avl.ulg
+ulang run examples/learn/43_dijkstra.ulg --release
+```
+
+The AVL program prints root 20, height 2, then keys 10, 20 and 30 in order.
+The test prints `ok test_edges`. The last program prints distances 0, 3, 1,
+4 and −1. Vertex 4 is unreachable. See the [handbook](docs/handbook.md#graphs-and-paths)
+for input assumptions and a comparison of path and network costs.
 
 ### A tree with nested children
 

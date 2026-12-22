@@ -1,0 +1,38 @@
+struct Node {
+    value: Int,
+    left: Option<Int>,
+    right: Option<Int>
+}
+
+fn inorder(nodes: List<Node>, link: Option<Int>) -> List<Int> {
+    var values: List<Int> = []
+    match link {
+        None => return values,
+        Some(i) => {
+            let node = nodes[i]
+            values = inorder(nodes, node.left)
+            values.push(node.value)
+            for n in inorder(nodes, node.right) {
+                values.push(n)
+            }
+        },
+    }
+    return values
+}
+
+fn test_edges() {
+    assert(inorder([], None).is_empty())
+    let root = Node { value: 9, left: None, right: Some(1) }
+    let child = Node { value: 1, left: None, right: None }
+    assert(inorder([root, child], Some(0)) == [9, 1])
+}
+
+fn main() {
+    let nodes = [
+    Node { value: 4, left: Some(1), right: Some(2) },
+    Node { value: 2, left: None, right: None },
+    Node { value: 6, left: Some(3), right: None },
+    Node { value: 5, left: None, right: None }
+    ]
+    for n in inorder(nodes, Some(0)) { print(n) }
+}

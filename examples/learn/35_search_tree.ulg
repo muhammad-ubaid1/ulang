@@ -1,0 +1,54 @@
+struct Node {
+    key: Int,
+    left: Int,
+    right: Int
+}
+
+// The root is row 0. A link of -1 means no child.
+fn build(keys: List<Int>) -> List<Node> {
+    var nodes: List<Node> = []
+    for key in keys {
+        let next = nodes.len()
+        var i = 0
+        while i < next {
+            if key == nodes[i].key { break }
+            if key < nodes[i].key {
+                if nodes[i].left == -1 { nodes[i].left = next }
+                i = nodes[i].left
+            } else {
+                if nodes[i].right == -1 { nodes[i].right = next }
+                i = nodes[i].right
+            }
+        }
+        if i == next {
+            nodes.push(Node { key: key, left: -1, right: -1 })
+        }
+    }
+    return nodes
+}
+
+fn contains(nodes: List<Node>, target: Int) -> Bool {
+    if nodes.is_empty() { return false }
+    var i = 0
+    while i != -1 {
+        let node = nodes[i]
+        if target == node.key { return true }
+        if target < node.key { i = node.left } else { i = node.right }
+    }
+    return false
+}
+
+fn test_edges() {
+    assert(!contains(build([]), 0))
+    let tree = build([-1, 0, 1, 1])
+    assert(tree.len() == 3)
+    assert(contains(tree, -1) && contains(tree, 1))
+    assert(!contains(tree, 2))
+}
+
+fn main() {
+    let tree = build([8, 3, 10, 1, 6, 3])
+    print(tree.len())
+    print(contains(tree, 6))
+    print(contains(tree, 7))
+}

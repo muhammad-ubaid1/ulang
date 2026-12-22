@@ -1,0 +1,79 @@
+struct Tree {
+    parent: List<Int>,
+    cost: Int
+}
+
+// Use -1 for a missing edge. The diagonal is ignored.
+fn prim(matrix: List<List<Int>>) -> Result<Tree, String> {
+    let n = matrix.len()
+    if n == 0 { return Err("empty graph") }
+    var parent: List<Int> = []
+    var best: List<Int> = []
+    var used: List<Bool> = []
+    for row in matrix {
+        if row.len() != n { return Err("not square") }
+        parent.push(-1)
+        best.push(-1)
+        used.push(false)
+    }
+    for i in 0..n {
+        for j in 0..i {
+            if matrix[i][j] != matrix[j][i] { return Err("asymmetric") }
+            if matrix[i][j] < -1 { return Err("invalid cost") }
+        }
+    }
+    var total = 0
+    best[0] = 0
+    for step in 0..n {
+        var u = -1
+        for i in 0..n {
+            if used[i] || best[i] == -1 { continue }
+            if u == -1 || best[i] < best[u] { u = i }
+        }
+        if u == -1 { return Err("disconnected") }
+        if best[u] > 9223372036854775807 - total { return Err("cost overflow") }
+        total = total + best[u]
+        used[u] = true
+        for v in 0..n {
+            let weight = matrix[u][v]
+            if used[v] || weight == -1 { continue }
+            if best[v] == -1 || weight < best[v] {
+                best[v] = weight
+                parent[v] = u
+            }
+        }
+    }
+    return Ok(Tree { parent: parent, cost: total })
+}
+
+fn test_edges() {
+    let pair: Result<Tree, String> = Ok(Tree { parent: [-1, 0], cost: 0 })
+    assert(prim([[0, 0], [0, 0]]) == pair)
+    let bad: Result<Tree, String> = Err("asymmetric")
+    assert(prim([[0, 1], [2, 0]]) == bad)
+    let short: Result<Tree, String> = Err("not square")
+    assert(prim([[0], [2, 0]]) == short)
+    let expected: Result<Tree, String> = Ok(Tree { parent: [-1, 2, 0, 1], cost: 4 })
+    assert(prim(network()) == expected)
+}
+
+fn network() -> List<List<Int>> {
+    return [
+    [0, 8, 1, -1],
+    [8, 0, 2, 1],
+    [1, 2, 0, 7],
+    [-1, 1, 7, 0]
+    ]
+}
+
+fn show(matrix: List<List<Int>>) {
+    match prim(matrix) {
+        Ok(tree) => print(tree.cost),
+        Err(reason) => print(reason),
+    }
+}
+
+fn main() {
+    show(network())
+    show([[0, -1], [-1, 0]])
+}

@@ -233,7 +233,7 @@ Make an intentional change in a practice copy. Replace `>=` with `>`. The source
 <details>
 <summary>Check your answer</summary>
 
-Use 1999, 2000 and 2001 to keep testing the new boundary. Retain the earlier values as ordinary examples with their updated expected fees. Now build the multi-file project linked below.
+Use 1999, 2000 and 2001 to keep testing the new boundary. Retain the earlier values as ordinary examples with their updated expected fees.
 
 </details>
 
@@ -241,4 +241,4 @@ Use 1999, 2000 and 2001 to keep testing the new boundary. Retain the earlier val
 
 Previous · [Unicode, errors, input and files](06-io.md)
 
-Next · [Build the basket calculator](../tutorial.md#build-a-shopping-list-calculator)
+Next · [Trees and search structures](08-trees.md) · [Skip ahead to the basket calculator](../tutorial.md#build-a-shopping-list-calculator)
