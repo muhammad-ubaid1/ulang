@@ -2,3 +2,7 @@
 name = "ulang"
 version = "0.1.0"
 edition = "2021"
+authors = ["Muhammad Ubaid"]
+description = "ULang compiler and reference interpreter for Windows and Linux"
+repository = "https://github.com/muhammad-ubaid1/ulang"
+license = "MIT"

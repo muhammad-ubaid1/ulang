@@ -12,6 +12,9 @@
   All execution modes now reject them with ARG001 and exit 2 before main.
 - Formatting, Rust export and native builds respect read-only files.
   Added six runnable examples and tests for data integrity.
+- Added a [handbook](docs/handbook.md), [guided project](docs/tutorial.md),
+  [example gallery](examples/README.md), expanded installation instructions,
+  contributor and security guidance and the [MIT license](LICENSE).
 
 ## M6 release candidate — unreleased
 

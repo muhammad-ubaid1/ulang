@@ -155,3 +155,22 @@ retains a clone. Index results and independent bindings still own their
 values. The interpreter remains an independent copying implementation.
 This optimization relies on the single-consumer expression tree. Revisit
 it before sharing expression nodes or reordering evaluation.
+
+## Program data and output publication
+
+The CLI keeps file names in OS form. Once it has separated program
+arguments after `--`, it uses `input::arguments` to validate the complete
+vector before calling the interpreter or invoking the backend. Standalone
+programs independently validate their host arguments in runtime startup.
+They store the resulting Strings once and clone the vector for each
+`args()` call. Diagnostic display of an OS path is separate from all
+filesystem access.
+
+The emitter includes the same safe Rust `input.rs` and `replace.rs`
+helpers used by the interpreter. The replacement helper validates the
+destination, creates an exclusive sibling, writes and syncs it, drops
+the handle and publishes with a single rename. The cleanup guard owns
+the temporary name until publication. The formatter resolves its source
+first. Native binaries stay in a private build directory until their
+own rename. The Rust export is a separate transaction. See
+[the failure contract](spec.md#program-arguments-and-file-replacement).

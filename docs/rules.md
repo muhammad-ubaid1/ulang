@@ -78,6 +78,7 @@ rejection before execution.
 | COPY-01 | M6 | Practical data | direct list indexing, push and length | index mutates the receiver, nested copies | src/emitter.rs, m6.py | Verified | Verified |
 | DOC-02 | M6 | [C tutorial](c-tutorial.md) | project, args and copies | invalid integer, catalogue completeness | m6.py | Verified | Verified |
 | FAULT-01 | M6 | [Verification](testing.md) | independent oracle on clean copy | deliberately broken native addition | fault_injection.py | Control | Verified |
-| IO-03 | Post-M6 | File replacement | Unicode, NUL, concurrent saves | size limit, full storage, sync, rename, links | src/replace_tests.rs, integrity.py | Verified on Linux | Verified on Linux |
-| ARG-01 | Post-M6 | Program arguments | valid U+FFFD | invalid first or later argument before side effects | integrity.py | Verified on Linux | Verified on Linux |
+| IO-03 | Post-M6 | File replacement | Unicode, NUL, concurrent saves | size limit, full storage, sync, rename, links | src/replace_tests.rs, integrity.py | Verified | Verified |
+| ARG-01 | Post-M6 | Program arguments | valid U+FFFD | invalid first or later argument before side effects | integrity.py | Verified | Verified |
 | OUTPUT-01 | Post-M6 | Tool behavior | format a link target | read-only source, export and binary | integrity.py, m5.py | CLI only | CLI only |
+| DOC-03 | Post-M6 | [Handbook](handbook.md) | six gallery programs and basket project | invalid price, empty input, missing directory | guide.py | Verified on Linux | Verified on Linux |

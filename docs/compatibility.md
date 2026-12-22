@@ -50,3 +50,13 @@ Verify the exact revision in fresh checkouts on both hosts. Review
 inspect binaries for embedded source paths. Packaging, signing, tagging,
 publishing and setting a long-term support policy are separate decisions
 for the project maintainer.
+
+## Migrating from the initial M6 candidate
+
+Programs built at or before `9c834ee` must be rebuilt for the file and
+argument repairs. No syntax change is required. Pass representable Unicode
+arguments, avoid final symlinks for write_text and output files, and
+allow the parent directory to hold a full temporary copy. Review access
+settings and hard links before switching from in-place updates to
+replacement. Read-only source files can be checked with fmt --check
+without granting write permission. See the [changelog](../CHANGELOG.md).

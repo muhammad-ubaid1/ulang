@@ -227,3 +227,10 @@ GitHub Actions runs the standard and extended configurations on pushes to
 main on both systems. Pull requests run the standard suite and the nightly
 schedule runs the larger sample. Use `python3 verify.py --extended` to
 reproduce it on Linux.
+
+The gallery runner also extracts the three ULang blocks from the project
+tutorial, creates a new project, runs its tests and checks four calculator
+inputs in all three execution modes. It checks that public built-in names
+appear in the handbook and each example has a gallery entry. These checks
+detect missing names and examples. They do not establish that every
+sentence in the reference is correct.

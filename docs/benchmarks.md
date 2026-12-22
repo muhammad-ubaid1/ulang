@@ -1,5 +1,10 @@
 # Measuring native ULang programs
 
+The measurements below describe the original M6 candidate at
+[`f373afd`](https://github.com/muhammad-ubaid1/ulang/commit/f373afd).
+Later revisions changed runtime startup and file operations. Rerun
+the harness when evaluating a newer revision.
+
 The release check compares equivalent native programs. Each receives a
 decimal iteration count and mode. Mode zero starts at 1 and applies
 `state = state * 48271 % 2147483647` once per iteration. Mode one appends

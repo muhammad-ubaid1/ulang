@@ -1,6 +1,10 @@
 # ULang specification index
 
-Start with [installation](install.md) and the [tutorial for C programmers](c-tutorial.md).
+Start with [installation](install.md), the [first project](tutorial.md)
+or the [tutorial for C programmers](c-tutorial.md). Use the
+[handbook](handbook.md) for method signatures, operations, examples and
+boundaries. The [example gallery](../examples/README.md) lists inputs
+and outputs for every sample program.
 The language reference and project reference describe the implemented
 candidate. The [plan](../LANGUAGE_PLAN.md) also contains future work.
 
@@ -25,6 +29,9 @@ candidate. The [plan](../LANGUAGE_PLAN.md) also contains future work.
 | Modules, visibility and dependencies | [Source units](m5.md#source-units) | [Manifest](../examples/word%20count/ULang.toml) |
 
 ## Tools and support
+
+- [Argument validation and file replacement](spec.md#program-arguments-and-file-replacement), [file integrity limits](limitations.md#file-integrity-and-native-names)
+- [Contributing](../CONTRIBUTING.md), [security](../SECURITY.md), [MIT license](../LICENSE)
 
 - [Compiler commands](../README.md#command-reference), [project tools](m5.md#tool-behavior), [diagnostics and exit codes](errors.md)
 - [Compatibility](compatibility.md), [known limitations](limitations.md), [changelog](../CHANGELOG.md)

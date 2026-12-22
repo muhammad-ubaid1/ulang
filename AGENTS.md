@@ -28,3 +28,9 @@ instructions for remote writes. Do not publish packages or releases by default.
 - Update the rule table, documentation and STATUS.md. Record actual commands,
   pass/fail/skip counts, platforms, remaining limitations and next task.
   Distinguish configured CI from observed results.
+
+Keep post-M6 integrity protections in both engines. Never use lossy
+conversions for program data or truncate a destination to stage a save.
+Retain byte-level regression checks and apply Linux file size limits only
+to isolated child processes. Keep the handbook, tutorial and gallery in
+sync with examples, and check the extended suite for runtime changes.

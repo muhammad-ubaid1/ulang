@@ -1,141 +1,140 @@
-# ULang 0.1.0 — post-M6 integrity review
+# ULang 0.1.0 — post-M6 integrity and usability review
 
-The baseline at `9c834ee` failed 13 integrity subcases per compiler profile
-on Cloud Debian 13. The Linux four-byte limit changed `old` to `repl`
-and an invalid argument redirected a successful save to a different file.
-The focused repairs passed 11 integrity groups and six gallery programs
-with both compiler profiles. Full standard, extended and fresh checkout
-verification is in progress. The record below describes the earlier M6
-revision only.
+The [M6 record](https://github.com/muhammad-ubaid1/ulang/blob/9c834ee/STATUS.md)
+covers the original candidate. This revision keeps the same language syntax.
+**Rebuild existing native programs.** Older executables contain the old
+runtime. No release has been packaged, tagged or published.
 
-# ULang 0.1.0 — M6 release candidate complete
+## Baseline and repairs
 
-## Scope
+On Cloud Debian 13 at `9c834ee`, `python3 tests/integrity.py` against each
+of `target/debug/ulang` and `target/release/ulang` exposed 13 failing
+subcases per compiler profile before production changes.
 
-This untagged source candidate retains the CLI version and source syntax.
-The [M5 handoff](https://github.com/muhammad-ubaid1/ulang/blob/564e774/STATUS.md)
-records the earlier compiler and library work. No release has been packaged,
-tagged or published.
+- With a four-byte Linux file limit the interpreter and both standalone
+  modes reported `file error` and left `repl` instead of `old`. The old
+  write opened the destination for truncation. The repaired operation
+  writes a new sibling and publishes it after flush and sync. All three
+  children now leave `old` byte-for-byte, with no temporary entry.
+- In interpret, run, optimized run and both standalone builds, an invalid
+  byte in a name was replaced with U+FFFD. The raw file retained `raw`
+  and the separate Unicode file changed from `Unicode` to
+  `replacement contents`. A later invalid argument also permitted side
+  effects. The same ten subcases now produce ARG001 with status 2, no
+  stdout and identical directory contents, including the unrelated file.
+- Further checks reproduced read-only files being replaced by fmt,
+  executable output and Rust export on Linux. All three now reject those
+  writes. Formatting still resolves an existing source symlink first.
 
-- `src/emitter.rs` now borrows a directly named sequence for eligible
-  accesses. The new emitter regression failed on M5. It now passes, and
-  potentially mutating indices still read the original snapshot.
-- `tests/m6.py`, `tests/fault_injection.py` and `verify.py` exercise both
-  compiler profiles, standalone binaries, tutorial examples, catalogue
-  coverage and deliberate fault detection. Existing test suites remain
-  intact. No new Cargo dependencies were introduced.
-- `benchmarks/` contains the workload in ULang, C and Rust, a Linux
-  measurement launcher, a Python driver and the raw measurements.
-  [Benchmark results](docs/benchmarks.md) include exact commands and limits.
-- [Changelog](CHANGELOG.md), [reference index](docs/index.md),
-  [installation](docs/install.md), [C tutorial](docs/c-tutorial.md),
-  [errors](docs/errors.md) and [compatibility](docs/compatibility.md)
-  accompany updates to README, contributor guidance, architecture,
-  decisions, rule coverage, testing and limitations.
+## Implementation and handoff
 
-## Verification
+- `src/replace.rs`, `src/replace_tests.rs`, `src/input.rs` and `src/main.rs`
+  implement and test regular-file checks, exclusive staging, permissions,
+  cleanup, complete writes and single-rename publication.
+- `src/cli.rs`, `interpreter.rs`, `values.rs`, `emit_data.rs`, `emitter.rs`,
+  `runtime.rs`, `native.rs` and `tooling.rs` validate arguments before
+  execution, reuse the helpers and protect compiler outputs. Lossy
+  conversions remaining in source diagnostics and rustc failure
+  classification do not supply program data or filesystem targets.
+- `tests/integrity.py`, `tests/guide.py`, `verify.py` and the CI workflow
+  exercise the repairs, six new programs, both compiler profiles and both
+  native optimization modes. Existing tests remain intact.
+- See the [handbook](docs/handbook.md), [installation guide](docs/install.md),
+  [tested tutorial](docs/tutorial.md), [gallery](examples/README.md),
+  [reference index](docs/index.md), updated spec, rules, diagnostics,
+  architecture, decisions, compatibility, limitations and testing notes.
+  README, AGENTS, Cargo metadata, changelog, MIT license, contributor
+  guidance, security reporting instructions and a bug template are included.
 
-The standard suite passed on Cloud Linux and in both fresh checkouts of
-[the candidate](https://github.com/muhammad-ubaid1/ulang/commit/f373afd189f38227a3d8b7cae5712576fd297aee).
-Both jobs in [GitHub Actions run 51112606311](https://github.com/muhammad-ubaid1/ulang/actions/runs/51112606311)
-ran `python verify.py`. All three environments used Rust and Cargo 1.100.1.
+## Observed verification
 
-| Environment | Host | Python | Toolchain |
-|---|---|---|---|
-| Cloud Debian 13 | x86-64 Linux | 3.12.14 | GCC 14.2.0 |
-| [Ubuntu 26.04](https://github.com/muhammad-ubaid1/ulang/actions/runs/51112606311/job/157836654538) | x86-64 Linux | 3.12.16 | GCC 15.2.0 |
-| [Windows 2025 VS 2026](https://github.com/muhammad-ubaid1/ulang/actions/runs/51112606311/job/157836655082) | x64 Windows | 3.12.10 | MSVC |
+All four jobs in [the repair workflow](https://github.com/muhammad-ubaid1/ulang/actions/runs/51118070424)
+passed on fresh checkouts of [57bd6c0](https://github.com/muhammad-ubaid1/ulang/commit/57bd6c09bb8cfcc365854b1067694c4b3b86a93b).
+Both systems ran `python verify.py` and `python verify.py --extended`.
+The documentation follow-up adds handbook coverage checks and the basket
+tutorial test without changing the runtime. See [Actions](https://github.com/muhammad-ubaid1/ulang/actions)
+for separate runs on subsequent revisions.
 
-| Standard suite per environment | Passed | Failed | Skipped |
-|---|---:|---:|---:|
-| Debug Rust unit / acceptance / compiler / control flow / data | 45 + 13 + 4 + 1 + 2 | 0 | 0 |
-| Release Rust, same breakdown | 45 + 13 + 4 + 1 + 2 | 0 | 0 |
-| M2 groups, debug / release | 13 + 13 | 0 | 0 |
-| M3 groups, debug / release | 14 + 14 | 0 | 0 |
-| M4 groups, debug / release | 15 + 15 | 0 | 0 |
-| M5 groups, debug / release | 32 + 32 | 0 | 0 |
-| M6 groups, debug / release | 6 + 6 | 0 | 0 |
-| Arithmetic oracle | 128 | 0 | 0 |
-| Arithmetic trees / variants / traps | 160 + 160 + 7 | 0 | 0 |
-| Rejected mutations / byte inputs / parser fragments | 30 + 128 + 128 | 0 | 0 |
-| Fault detection / standalone hello | 1 + 1 | 0 | 0 |
+| Environment | Toolchain | Python |
+|---|---|---|
+| Cloud Debian 13 x86-64 | Rust and Cargo 1.100.1, GCC 14.2.0 | 3.12.14 |
+| Ubuntu 26.04 x86-64 | Rust and Cargo 1.100.1, GCC 15.2.0 | 3.12.16 |
+| Windows Server 2025 x64 VS 2026 | Rust and Cargo 1.100.1, MSVC | 3.12.10 |
 
-The 130 Rust tests and 160 Python groups include both compiler profiles.
-Within a group we count comparisons across the interpreter and debug and
-optimized native programs once. Unix symlink probes run on Linux only.
-The disposable control compiled a clean copy and then replaced native
-addition with subtraction. The interpreter still printed 14 and true,
-the faulty native program printed -10 and false, and the independent
-oracle failed at the native comparison as required.
+Counts are per CI job. Rows with two numbers for compiler profiles count
+debug and release. Generated cases, sample executions and the fault check
+are separate from the Rust and Python group totals.
 
-## Reproduction and demonstration
+| Suite | Standard passed | Extended passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| Rust debug, unit / acceptance / compiler / control flow / data | 47 + 13 + 4 + 1 + 2 | 47 + 13 + 4 + 1 + 2 | 0 | 0 |
+| Rust release, same breakdown | 67 | 67 | 0 | 0 |
+| M2 groups | 13 + 13 | 13 + 13 | 0 | 0 |
+| M3 groups | 14 + 14 | 14 + 14 | 0 | 0 |
+| M4 groups | 15 + 15 | 15 + 15 | 0 | 0 |
+| M5 groups | 32 + 32 | 32 + 32 | 0 | 0 |
+| M6 groups | 6 + 6 | 6 + 6 | 0 | 0 |
+| Integrity groups on Linux | 11 + 11 | 11 + 11 | 0 | 0 |
+| Integrity groups on Windows | 10 + 10 | 10 + 10 | 0 | 0 |
+| Gallery cases in three modes | 11 + 11 | 11 + 11 | 0 | 0 |
+| Arithmetic oracle | 128 | 128 | 0 | 0 |
+| Trees / variants / traps | 160 + 160 + 7 | 1,600 + 1,600 + 7 | 0 | 0 |
+| Mutations / byte inputs / parser fragments | 30 + 128 + 128 | 30 + 1,280 + 1,280 | 0 | 0 |
+| Disposable fault detection / standalone hello | 1 + 1 | 1 + 1 | 0 | 0 |
 
-Commands run at the repository root on Cloud Linux follow.
+Each run passed 134 Rust tests and 182 Python groups on Linux or 180
+groups on Windows. Linux exercises child-only RLIMIT_FSIZE, symlinks
+and a FIFO. Windows covers special path syntax and unpaired UTF-16.
+Unix-specific M5 symlink probes do not run on Windows. The deliberate
+arithmetic fault was detected in a disposable copy as expected.
+
+Cloud Linux also passed both compiler profiles' focused integrity and guide
+checks. The tutorial project passed its tests and all four input cases in
+the interpreter and both standalone modes per compiler. A separate check
+matched all 21 gallery outputs using the release interpreter.
+
+## Reproduce
+
+Use the [testing setup](docs/testing.md). These are the Cloud Linux commands
+from the repository root. The Python runners repeat formatting, linting,
+both Rust profiles and release compilation before the black-box tests.
 
 ```sh
 cargo fmt --all
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-sh verify.sh
-```
-
-The shell wrapper invokes `python3 verify.py`. The runner executes the
-following checks, using the platform executable suffix on Windows.
-
-```sh
-cargo fmt --all -- --check
-rustfmt --edition 2021 --check src/runtime.rs benchmarks/work.rs
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo test --workspace --release --locked
 cargo build --release --locked
-python3 tests/oracle.py target/release/ulang
-python3 tests/properties.py target/release/ulang
-for profile in debug release; do
-    for suite in m2 m3 m4 m5 m6; do
-        python3 "tests/$suite.py" "target/$profile/ulang"
-    done
-done
-python3 tests/fault_injection.py
-target/release/ulang build examples/hello.ulg -o target/hello
-target/hello
+python3 verify.py
+python3 verify.py --extended
+cargo build --offline --release --locked
+cargo install --path . --locked --root target/try-ulang
+./target/try-ulang/bin/ulang --version
+./target/try-ulang/bin/ulang run examples/hello.ulg
 ```
 
-The final standalone binary exited successfully with this stdout.
-
-```text
-14
-true
-```
-
-Additional checks used larger arithmetic, rejection and collection samples
-on Cloud Linux with the release compiler. These separate runs include cases
-from the standard suite and are excluded from the totals above.
+The isolated installation reported `ulang 0.1.0` and printed `14` and
+`true` on separate lines. The following demonstration used a scratch path.
 
 ```sh
-python3 tests/properties.py target/release/ulang --extended
-python3 tests/m3.py target/release/ulang --extended
+mkdir -p target/audit
+target/release/ulang build examples/save_note.ulg --release -o target/audit/save-note
+target/audit/save-note target/audit/probe.txt π
+od -An -tx1 target/audit/probe.txt
 ```
 
-| Additional Linux suite | Passed | Failed | Skipped |
-|---|---:|---:|---:|
-| Trees / variants / traps, seed 72041 | 1,600 + 1,600 + 7 | 0 | 0 |
-| Mutations / byte inputs / parser fragments | 30 + 1,280 + 1,280 | 0 | 0 |
-| M3 groups, including 10 list batches with seed 30303 | 14 | 0 | 0 |
+Observed output was `saved bytes` and `3` on separate lines. The file held
+exactly `cf 80 0a`, the UTF-8 encoding of π followed by LF.
 
-The full nightly configuration was not run for this candidate.
+## Remaining risks and next work
 
-## Performance and risk
-
-The optimized 25,000-element list workload took a median 5.087 ms,
-down from 249.431 ms at `564e774` on the measured Linux VM. The driver
-verified output on every timed build and run. No Windows performance
-measurements are claimed. The interpreter, complex indices, nested copies
-and depth checks can remain expensive. See [limits](docs/limitations.md).
-
-## Next work
-
-M6 is the last milestone in the current plan. Before any distribution,
-select a revision and rerun the [extended checks](docs/testing.md) on
-both target hosts. Packaging, signing, tagging and publishing remain
-deferred until requested.
+Replacement needs a trusted, writable parent and space for a second copy.
+Atomic rename does not promise power-loss durability. Open handles, file
+identity, hard links and metadata require care. Cleanup can fail after a
+crash. No protection is promised against directory races or filesystem
+failures with ambiguous results. See [file limits](docs/limitations.md#file-integrity-and-native-names).
+A native path type, metadata-preserving updates and release distribution
+remain deferred. Tests cover bounded programs and cannot prove absence of
+bugs. The next useful check is an install and upgrade rehearsal on clean
+end-user machines with representative filesystem permissions and backups.

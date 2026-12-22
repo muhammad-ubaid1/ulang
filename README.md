@@ -8,12 +8,18 @@ Result, pattern matching, ordered maps and sets, and typed input. Use the
 interpreter to try a program or compile a standalone native executable for
 your host. Programs can import modules, read files and accept command-line arguments.
 
-[Install from source](docs/install.md) · [Tutorial for C programmers](docs/c-tutorial.md) ·
+[Install from source](docs/install.md) · [First project](docs/tutorial.md) ·
+[Handbook and library](docs/handbook.md) · [Examples](examples/README.md) ·
+[Tutorial for C programmers](docs/c-tutorial.md) ·
 [Specification index](docs/index.md) · [Error catalogue](docs/errors.md)
 
 This is an unreleased candidate. The compiler reports `ulang 0.1.0`.
 Use the Git revision to identify an exact build. See the
 [changelog](CHANGELOG.md) and [compatibility policy](docs/compatibility.md).
+
+**Upgrading from M6?** Rebuild your standalone programs. The updated runtime
+rejects invalid Unicode arguments before execution and stages file writes
+before replacing their destination. Review the [file rules](docs/spec.md#program-arguments-and-file-replacement).
 
 Try [examples/hello.ulg](examples/hello.ulg).
 
@@ -321,3 +327,8 @@ this experimental subset.
 [Grammar](docs/grammar.ebnf) · [Architecture](docs/architecture.md) ·
 [Decisions](docs/decisions.md) · [Rule coverage](docs/rules.md) ·
 [Roadmap](LANGUAGE_PLAN.md)
+
+## Community and license
+
+[Contributing](CONTRIBUTING.md) · [Reporting sensitive issues](SECURITY.md) ·
+[MIT license](LICENSE)
