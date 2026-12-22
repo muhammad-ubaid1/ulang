@@ -1,4 +1,4 @@
-"""Cross-platform M0–M5 verification. No network or third-party Python packages."""
+"""Cross-platform M0–M6 verification. No network or third-party Python packages."""
 from pathlib import Path
 import os
 import re
@@ -37,7 +37,7 @@ def main():
     if os.name != "nt" and shutil.which("cc"):
         run("cc", "--version")
     run("cargo", "fmt", "--all", "--", "--check")
-    run("rustfmt", "--edition", "2021", "--check", "src/runtime.rs")
+    run("rustfmt", "--edition", "2021", "--check", "src/runtime.rs", "benchmarks/work.rs")
     run("cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings")
     tests()
     tests("--release")
@@ -52,6 +52,8 @@ def main():
         run(sys.executable, "tests/m3.py", compiler, *sys.argv[1:], timeout=600)
         run(sys.executable, "tests/m4.py", compiler, *sys.argv[1:], timeout=600)
         run(sys.executable, "tests/m5.py", compiler, *sys.argv[1:], timeout=600)
+        run(sys.executable, "tests/m6.py", compiler, timeout=600)
+    run(sys.executable, "tests/fault_injection.py", timeout=900)
     hello = ROOT / "target" / ("hello" + SUFFIX)
     run(TOOL, "build", "examples/hello.ulg", "-o", hello)
     if run(hello, timeout=15) != b"14\ntrue\n":

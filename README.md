@@ -1,12 +1,19 @@
 # ULang
 
 ULang is a statically typed programming language created by **Muhammad Ubaid**.
-The M5 compiler supports typed functions, recursion, branches, loops, checked
+The M6 release candidate supports typed functions, recursion, branches, loops, checked
 signed and unsigned integers, binary64 floats, booleans, UTF-8 strings, bytes, lists, fixed arrays, tuples
 and records. It also includes generic functions and records, enums, Option,
 Result, pattern matching, ordered maps and sets, and typed input. Use the
 interpreter to try a program or compile a standalone native executable for
 your host. Programs can import modules, read files and accept command-line arguments.
+
+[Install from source](docs/install.md) · [Tutorial for C programmers](docs/c-tutorial.md) ·
+[Specification index](docs/index.md) · [Error catalogue](docs/errors.md)
+
+This is an unreleased candidate. The compiler reports `ulang 0.1.0`.
+Use the Git revision to identify an exact build. See the
+[changelog](CHANGELOG.md) and [compatibility policy](docs/compatibility.md).
 
 Try [examples/hello.ulg](examples/hello.ulg).
 
@@ -295,6 +302,13 @@ Expect `ok test_count` and then `3`. A missing input prints `file not found`.
 Use `ulang new demo` to create your own project, then `ulang test demo`
 and `ulang run demo`. See [projects, numbers and tools](docs/m5.md) for
 the manifest format, local dependencies and library functions.
+
+## Performance
+
+[Native benchmarks](docs/benchmarks.md) include build time, startup,
+memory, executable size and runtime for the same ULang, C and Rust
+workloads. They also show where direct list access previously copied
+the entire list and which operations still copy.
 
 ## Development
 

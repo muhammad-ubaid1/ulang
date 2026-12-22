@@ -90,3 +90,20 @@ locations after the existing location and code prefix.
 - Format whitespace conservatively so comments stay beside their original
   code and line separators retain their meaning. Use a temporary file in
   the same directory and replace the original after checking token equality.
+
+## M6
+
+- Keep the existing CLI version for this untagged candidate and use a
+  Git revision for precise reproduction. A public version or ABI promise
+  needs a separate maintainer decision.
+- Limit native borrowing to places with a direct proof that the receiver
+  snapshot is unnecessary. This costs one linear marking pass per
+  expression. General copy-on-write would change the representation and
+  require more extensive aliasing and allocation tests.
+- Use a standalone Linux measurement tool and matching bounded workloads
+  in three languages. Check results with Python integers before recording
+  samples. Avoid timing thresholds on shared CI runners. Native build
+  time includes the backend and linker.
+- Run a deliberately broken compiler only from a disposable source copy
+  with an isolated Cargo output directory. Requiring the specific oracle
+  mismatch keeps toolchain failures from counting as successful detection.

@@ -1,4 +1,4 @@
-# M0 through M5 rule coverage
+# M0 through M6 rule coverage
 
 Sections refer to [the language reference](spec.md) and [M5](m5.md). Examples inside main
 omit the enclosing function. Test filenames without a prefix live in
@@ -74,4 +74,7 @@ rejection before execution.
 | MODULE-03 | M5 | Source units | multiline calls, typed variables and generic diamond imports | cross-file syntax, qualified bindings, alias and constant collisions | m5.py | Verified | Verified |
 | DIAG-02 | M5 | Tool behavior | JSON primary and related ranges | invalid imported character, duplicate import, path resembling error | m5.py | Verified | CLI only |
 | WIDTH-02 | M5 | Numeric operations | Python model of 88 operations | high shifts, wrapping and signed division | m5.py | Verified | Verified |
-| RELEASE-01 | M6 | Planned | reproducible benchmarks | resource use, compatibility | pending | Planned | Planned |
+| RELEASE-01 | M6 | [Measurements](benchmarks.md) | dynamic list and recurrence | empty input, independently checked results | benchmarks/bench.py, m6.py | Small inputs | Linux measurements |
+| COPY-01 | M6 | Practical data | direct list indexing, push and length | index mutates the receiver, nested copies | src/emitter.rs, m6.py | Verified | Verified |
+| DOC-02 | M6 | [C tutorial](c-tutorial.md) | project, args and copies | invalid integer, catalogue completeness | m6.py | Verified | Verified |
+| FAULT-01 | M6 | [Verification](testing.md) | independent oracle on clean copy | deliberately broken native addition | fault_injection.py | Control | Verified |

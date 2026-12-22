@@ -14,9 +14,12 @@ instructions for remote writes. Do not publish packages or releases by default.
   Keep the M2 short-circuit, scope, return-path and depth tests in both
   profiles. Preserve M3 deep-copy, ordered update, UTF-8, bounds, layout
   and snapshot tests. Keep M4 exhaustiveness, Result use, generic layout,
-  ordered collection and piped input tests in both profiles. Keep M5 module isolation, path containment, numeric boundaries,
-  formatter idempotence and README examples in both profiles. Check both
-  engines against independent expectations before marking rules verified.
+  ordered collection and piped input tests in both profiles. Keep M5
+  module isolation, path containment, numeric boundaries, formatter
+  idempotence and README examples in both profiles. Keep the M6 copy and
+  tutorial tests and the disposable mutation check. Benchmark in isolation,
+  record raw samples and verify every workload result. Check both engines
+  against independent expectations before marking rules verified.
   Use safe Rust, minimal dependencies, the committed lockfile, private temporary
   directories and argument arrays for tools.
 - Run cargo fmt --all, then sh verify.sh on Linux or python verify.py on

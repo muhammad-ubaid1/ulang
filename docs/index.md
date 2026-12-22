@@ -1,0 +1,32 @@
+# ULang specification index
+
+Start with [installation](install.md) and the [tutorial for C programmers](c-tutorial.md).
+The language reference and project reference describe the implemented
+candidate. The [plan](../LANGUAGE_PLAN.md) also contains future work.
+
+## Language
+
+| Topic | Reference | Example |
+|---|---|---|
+| UTF-8, identifiers, comments and newlines | [Source](spec.md#source) and [grammar](grammar.ebnf) | [Hello](../examples/hello.ulg) |
+| Entry point, bindings and scopes | [Programs](spec.md#programs) | [Budget](../examples/budget.ulg) |
+| Branches and loops | [Control flow](spec.md#control-flow) | [Loops](../examples/loops.ulg) |
+| Functions, recursion and return paths | [Functions](spec.md#functions) | [Algorithms](../examples/algorithms.ulg) |
+| Precedence, short-circuiting and overflow | [Expressions](spec.md#expressions) | [Duration](../examples/duration.ulg) |
+| Widths, Float, constants, casts and shifts | [Numbers](m5.md#numbers) and [operations](m5.md#numeric-operations) | [Benchmark](../benchmarks/work.ulg) |
+| Value semantics and bounds | [Practical data](spec.md#practical-data) | [Copies](../examples/copy.ulg) |
+| Unicode and binary data | [Text and bytes](spec.md#text-and-bytes) | [Word splitting](../examples/word%20count/src/words.ulg) |
+| Lists, arrays, slices and iteration | [Collections](spec.md#collections-and-iteration) | [Matrix](../examples/matrix.ulg) |
+| Fields and nominal records | [Tuples and records](spec.md#tuples-and-records) | [Circular queue](../examples/circular_queue.ulg) |
+| Enums, Option, Result, match and propagation | [Tagged values](spec.md#tagged-values) | [Checked division](../examples/divide.ulg) |
+| Type parameters | [Generic declarations](spec.md#generic-declarations) | [Generic example](../README.md#reusing-a-function-across-types) |
+| Map and Set | [Ordered collections](spec.md#ordered-collections) | [Word frequencies](../examples/word_frequency.ulg) |
+| Input and library functions | [Typed input](spec.md#typed-input) and [library](m5.md#standard-library) | [File input](../examples/word%20count/src/main.ulg) |
+| Modules, visibility and dependencies | [Source units](m5.md#source-units) | [Manifest](../examples/word%20count/ULang.toml) |
+
+## Tools and support
+
+- [Compiler commands](../README.md#command-reference), [project tools](m5.md#tool-behavior), [diagnostics and exit codes](errors.md)
+- [Compatibility](compatibility.md), [known limitations](limitations.md), [changelog](../CHANGELOG.md)
+- [Rule coverage](rules.md), [test commands](testing.md), [measured performance](benchmarks.md), [current status](../STATUS.md)
+- [Architecture](architecture.md), [design decisions](decisions.md), [contributor instructions](../AGENTS.md)

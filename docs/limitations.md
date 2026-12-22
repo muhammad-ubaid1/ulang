@@ -33,8 +33,11 @@
   up to 96 levels including leaves. Deeper values trap with R006.
 - Copying and dropping a collection can take time proportional to the
   whole nested value. Cleanup also uses stack space proportional to depth.
-  Both engines copy on reads and check aggregate depth. Repeated indexing
-  or pushing can therefore take quadratic time. Bytes uses Int-sized
+  The interpreter copies on reads. Native code can borrow a directly
+  named sequence for simple indexing, length queries and mutations.
+  Index expressions with side effects keep their snapshot. Both engines
+  check aggregate depth. Repeated complex indexing, deep checks and
+  nested updates can still take quadratic time. Bytes uses Int-sized
   elements in native code. Large collections can exhaust memory.
 - Main counts toward a limit of 64 active calls. Both engines check the
   limit before entering the next function. Tail calls count too. The
@@ -63,5 +66,9 @@
   recovery from resource exhaustion. Windows may lock an executing output.
   Rust export and executable publication are individually atomic where
   supported. A failed final rename can leave the requested Rust export.
-- See STATUS.md for actual platform coverage. Shared frontend bugs can
+- This candidate provides no package manager, stable binary interface,
+  Windows installer or signed distribution. The measurement driver
+  requires Linux and a C compiler. Performance data from one VM does
+  not predict behavior on Windows or other hardware.
+- See [STATUS.md](../STATUS.md) for actual platform coverage. Shared frontend bugs can
   affect both engines. Generated tests sample a bounded input space.

@@ -1,0 +1,35 @@
+// The benchmark driver supplies two decimal arguments. A second argument
+// of 1 selects the list workload. All intermediate products fit Int.
+fn number(text: String) -> Int {
+    match parse_int(text) {
+        Ok(n) => return n,
+        Err(e) => return -1,
+    }
+}
+
+fn main() {
+    let input = args()
+    assert(input.len() == 2)
+    let n = number(input[0])
+    let mode = number(input[1])
+    assert(mode == 0 || mode == 1)
+    assert(n >= 0 && n <= 10000000)
+    var state = 1
+    if mode == 0 {
+        for i in 0..n {
+            state = state * 48271 % 2147483647
+        }
+    } else {
+        var data: List<Int> = []
+        for i in 0..n {
+            state = state * 48271 % 2147483647
+            data.push(state)
+        }
+        var i = data.len()
+        while i > 0 {
+            i = i - 1
+            state = (state + data[i]) % 2147483647
+        }
+    }
+    print(state)
+}

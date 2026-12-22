@@ -138,3 +138,20 @@ are ordinary data. `tooling.rs` handles scaffolding, formatting and JSON. The fo
 lexes before and after indentation and rejects token changes. The test
 command selects entry-module functions in source order and interprets
 each with fresh state. The OS environment and filesystem are shared.
+
+## Native collection reads
+
+Before emitting a statement's expression, the backend marks direct local
+receivers with a single consumer. For a list, array or Bytes, a literal
+or local index cannot mutate its receiver. Neither can an empty or length
+query. In those cases a shared Rust reference suffices. A mutator obtains
+the writable place separately after its arguments run. It never needs
+the discarded receiver copy. The root depth check after mutation remains
+in place.
+
+A computed index may remove an element before the read. For example,
+`xs[xs.pop().unwrap_or(0)]` observes the pre-pop receiver, so its read
+retains a clone. Index results and independent bindings still own their
+values. The interpreter remains an independent copying implementation.
+This optimization relies on the single-consumer expression tree. Revisit
+it before sharing expression nodes or reordering evaluation.

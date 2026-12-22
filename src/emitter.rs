@@ -1,5 +1,5 @@
 use crate::{
-    ast::{Action, Binary, Expr},
+    ast::{Action, Binary, Expr, Method},
     ir::{Program, Statement, Type, TypedNode, CALL_LIMIT},
     source::Source,
     span::Position,
@@ -122,9 +122,46 @@ fn block(rust: &mut String, source: &Source, body: &[Statement]) {
         }
     }
 }
+// Each expression node has one consumer. Only borrow a direct local when
+// its consumer cannot observe a later version of the collection. Mutators
+// resolve the destination again via place() after evaluating arguments.
+fn borrowed_receivers(tree: &[TypedNode]) -> Vec<bool> {
+    let mut borrow = vec![false; tree.len()];
+    for node in tree {
+        let base = match &node.expr {
+            Expr::Index(base, index)
+                if matches!(tree[*index].expr, Expr::Int(_) | Expr::Read(_)) =>
+            {
+                *base
+            }
+            Expr::Method(method, base, _)
+                if method.mutates()
+                    || matches!(method, Method::Len | Method::ByteLen | Method::Empty) =>
+            {
+                *base
+            }
+            _ => continue,
+        };
+        if matches!(tree[base].expr, Expr::Read(_))
+            && matches!(tree[base].ty, Type::List(_) | Type::Array(..) | Type::Bytes)
+        {
+            borrow[base] = true;
+        }
+    }
+    borrow
+}
+
 fn expression(rust: &mut String, source: &Source, tree: &[TypedNode]) {
     rust.push_str("{\n");
+    let borrowed = borrowed_receivers(tree);
     for (i, node) in tree.iter().enumerate() {
+        if borrowed[i] {
+            let Expr::Read(id) = node.expr else {
+                unreachable!("only borrow locals")
+            };
+            writeln!(rust, "let v{i} = &local{};", id.0).unwrap();
+            continue;
+        }
         let Position { line, column } = source.position(node.span.start);
         // A logical operator closes the conditional RHS started at its left child.
         if let Expr::Bin(Binary::And | Binary::Or, _, b) = node.expr {
@@ -234,4 +271,27 @@ fn hygienic_and_escaped() {
     assert!(rust.contains("let local0 ="));
     assert!(!rust.contains("let unsafe"));
     assert!(rust.find("let v0: i64 = local0").unwrap() < rust.find("checked_add").unwrap());
+}
+
+#[test]
+fn direct_list_access_does_not_copy_the_receiver() {
+    let source = Source::new(
+        "probe.ulg".into(),
+        "fn main(){var xs=[1];xs.push(2);print(xs.len());print(xs[0])}".into(),
+    );
+    let rust = emit(&crate::front::check(&source.text).unwrap(), &source);
+    assert!(
+        !rust.contains("local0.clone()"),
+        "a direct list access cloned xs"
+    );
+}
+
+#[test]
+fn effectful_index_keeps_the_receiver_snapshot() {
+    let source = Source::new(
+        "probe.ulg".into(),
+        "fn main(){var xs=[10,20,2];print(xs[xs.pop().unwrap_or(0)])}".into(),
+    );
+    let rust = emit(&crate::front::check(&source.text).unwrap(), &source);
+    assert!(rust.find("local0.clone()").unwrap() < rust.find("dst.pop()").unwrap());
 }

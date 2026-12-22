@@ -160,3 +160,35 @@ qualified generic types, same-named fields and functions, incomplete
 files, constant purity and duplicate bindings. JSON tests check one-based
 primary and related ranges after CRLF and Unicode text. Unix additionally
 checks format-through-symlink behavior.
+
+## M6 candidate checks
+
+The standard runner checks the benchmark Rust source with rustfmt, runs
+`tests/m6.py` against both compiler profiles and runs a separate fault
+check. For a focused run after building the release compiler, use
+
+```sh
+python3 tests/m6.py target/release/ulang
+python3 tests/fault_injection.py
+```
+
+On Windows use `python` and `target/release/ulang.exe`. The six M6 groups
+check tutorial programs, executable naming, diagnostic codes and catalogue
+coverage, benchmark outputs and copy behavior. Standalone programs run
+with and without optimization, including a read whose index removes an
+element from the original list. Each child has a 60-second timeout.
+
+The fault check builds a clean control and a modified copy offline under
+a private temporary directory in target. It changes one emitter mapping
+from checked addition to checked subtraction. The hello interpreter must
+still print 14 and true. The modified native program must print -10 and
+false. The ordinary 128-expression oracle must pass on the control and
+fail on the native comparison in the modified build. Missing tools,
+unrelated failures and an undetected fault all fail verification.
+The outer runner allows 900 seconds for the check.
+
+For candidate validation, use a fresh Git checkout on Linux and Windows
+and inspect the completed CI jobs for the same revision. The standard
+command exercises both compiler profiles and both native optimization
+modes. See [measurements](benchmarks.md) for the separate Linux timing
+command. Avoid running benchmarks alongside verification or other builds.
