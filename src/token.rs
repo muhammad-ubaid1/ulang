@@ -9,6 +9,8 @@ pub enum Kind {
     Reserved,
     Ident,
     Integer,
+    Float,
+    Fixed,
     Text,
     Bytes,
     Bracket,

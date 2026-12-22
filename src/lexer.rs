@@ -58,9 +58,13 @@ pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
                     .count();
                 let text = &tail[..size];
                 if c.is_ascii_digit() {
-                    if text.ends_with('_')
-                        || text.contains("__")
-                        || text.bytes().any(|b| b.is_ascii_alphabetic())
+                    let digits = text.trim_end_matches(|c: char| c.is_ascii_digit());
+                    let suffix = digits.strip_suffix(['i', 'u']).map(|s| &text[s.len()..]);
+                    let number = suffix.map_or(text, |s| &text[..text.len() - s.len()]);
+                    if number.ends_with('_')
+                        || number.contains("__")
+                        || number.bytes().any(|b| b.is_ascii_alphabetic())
+                        || suffix.is_some_and(|s| crate::numeric::Number::parse(s).is_none())
                     {
                         return Err(Error::at(
                             Span::new(start, start + size),
@@ -68,7 +72,24 @@ pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
                             "expected decimal digits with single underscores between digits",
                         ));
                     }
-                    Kind::Integer
+                    if suffix.is_some() {
+                        Kind::Fixed
+                    } else if tail.as_bytes().get(size) == Some(&b'.')
+                        && tail
+                            .as_bytes()
+                            .get(size + 1)
+                            .is_some_and(u8::is_ascii_digit)
+                        && !tokens.last().is_some_and(|t: &Token| t.kind == Kind::Dot)
+                    {
+                        size += 1;
+                        size += tail[size..]
+                            .bytes()
+                            .take_while(|b| b.is_ascii_digit())
+                            .count();
+                        Kind::Float
+                    } else {
+                        Kind::Integer
+                    }
                 } else {
                     word(text)
                 }

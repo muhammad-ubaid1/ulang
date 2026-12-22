@@ -1,6 +1,8 @@
+#[cfg(test)]
 use crate::{diagnostic::Result, ir, lexer, parser, resolver, typecheck};
 
 /// The only path from decoded source to executable IR.
+#[cfg(test)]
 pub fn check(text: &str) -> Result<ir::Program> {
     let tokens = lexer::lex(text)?;
     let syntax = parser::parse(tokens)?;

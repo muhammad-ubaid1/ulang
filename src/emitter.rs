@@ -13,6 +13,7 @@ pub fn emit(program: &Program, source: &Source) -> String {
     rust.push_str(include_str!("input.rs"));
     rust.push_str("\n}\n");
     writeln!(rust, "const FILE: &str = {:?};", source.name).unwrap();
+    writeln!(rust, "const SOURCES:&[(usize,&str)]=&{:?};", source.units).unwrap();
     writeln!(rust, "const CALL_LIMIT: usize = {CALL_LIMIT};").unwrap();
     writeln!(rust, "fn main() {{ start(|| f{}(1)); }}", program.main).unwrap();
     emit_data::layouts(&mut rust, &program.records);
@@ -130,6 +131,22 @@ fn expression(rust: &mut String, source: &Source, tree: &[TypedNode]) {
             writeln!(rust, "v{b} }};").unwrap();
         } else {
             let expr = match node.expr {
+                Expr::Fixed(n, t) => format!("{n}{}", t.rust()),
+                Expr::Float(n) => format!("f64::from_bits({n}u64)"),
+                Expr::Neg(a) if node.ty == Type::Number(crate::numeric::Number::Float) => {
+                    format!("-v{a}")
+                }
+                Expr::Bin(op, a, b) if node.ty == Type::Number(crate::numeric::Number::Float) => {
+                    let symbol = match op {
+                        Binary::Add => "+",
+                        Binary::Sub => "-",
+                        Binary::Mul => "*",
+                        Binary::Div => "/",
+                        Binary::Rem => "%",
+                        _ => unreachable!("float arithmetic"),
+                    };
+                    format!("v{a}{symbol}v{b}")
+                }
                 Expr::Int(n) => format!("{n}i64"),
                 Expr::Bool(b) => b.to_string(),
                 Expr::Read(id) => format!("local{}.clone()", id.0),

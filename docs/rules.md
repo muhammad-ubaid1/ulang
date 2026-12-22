@@ -1,6 +1,6 @@
-# M0 through M4 rule coverage
+# M0 through M5 rule coverage
 
-Sections refer to [the language reference](spec.md). Examples inside main
+Sections refer to [the language reference](spec.md) and [M5](m5.md). Examples inside main
 omit the enclosing function. Test filenames without a prefix live in
 `tests/`. “Verified” means exercised by the tests for that rule. Both engines
 use the same static checks. For invalid programs the verified behavior is
@@ -60,4 +60,15 @@ rejection before execution.
 | INPUT-01 | M4 | Typed input | read integer and boolean lines | EOF, empty line, CRLF, invalid UTF-8, Int overflow | m4.py | Verified | Verified |
 | INPUT-02 | M4 | Typed input | parse signed text and decode UTF-8 | invalid Bool, invalid bytes, unused Result diagnostic | m4.py | Verified | Verified |
 | ALGO-03 | M4 | Tagged values | indexed generic linked list | end at None, absent first element | m4.py | Verified | Verified |
-| MODULE-01 | M5 | Planned | multi-file word count | cycles, duplicate exports and paths outside the root | pending | Planned | Planned |
+| MODULE-01 | M5 | Source units | multi-file word counter | cycles, duplicate exports, private names | m5.py | Verified | Verified |
+| MODULE-02 | M5 | Source units | same names in sibling modules, public records and enums | cross-module leakage, Unicode error spans | m5.py | Verified | Verified |
+| PACKAGE-01 | M5 | Source units | vendored dependency with space in path | traversal, protected outputs, Unix symlink escapes | m5.py | Verified | Verified |
+| CONST-01 | M5 | Numbers | annotated, imported and block constants | overflow, division by zero, I/O, shadowing | m5.py | Verified | Verified |
+| WIDTH-01 | M5 | Numeric operations | all 8 widths, bit operations and wraps | signed minima, typed literals, invalid shifts | src/numeric.rs, m5.py | Verified | Verified |
+| FLOAT-01 | M5 | Numbers | square root, comparison and display | signed zero, NaN, infinities | m5.py | Verified | Verified |
+| CAST-01 | M5 | Numeric operations | checked and recoverable conversion | truncation, overflow, NaN to Int | m5.py | Verified | Verified |
+| LIB-01 | M5 | Standard library | UTF-8 read/write, paths and arguments | missing file, invalid bytes | m5.py | Verified | Verified |
+| LIB-02 | M5 | Standard library | clock, seeded random, sort, search and abs | missing environment variable or element | m5.py | Verified | Verified |
+| CLI-01 | M5 | Tool behavior | new, fmt, test, JSON | existing directory, CRLF, no tests, assertion failure | src/tooling.rs, m5.py | Verified | CLI only |
+| DOC-01 | M5 | Tool behavior | all README programs | independent stdout expectations | m5.py | Verified | Verified |
+| RELEASE-01 | M6 | Planned | reproducible benchmarks | resource use, compatibility | pending | Planned | Planned |

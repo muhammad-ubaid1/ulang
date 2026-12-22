@@ -30,3 +30,41 @@ pub fn read_line() -> Result<Option<String>, String> {
     }
     decode(bytes).map(Some)
 }
+
+fn file_error(e: std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => "file not found",
+        std::io::ErrorKind::PermissionDenied => "permission denied",
+        std::io::ErrorKind::InvalidData => "invalid UTF-8",
+        _ => "file error",
+    }
+    .into()
+}
+pub fn read_text(path: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(file_error)
+}
+pub fn write_text(path: &str, s: &str) -> Result<bool, String> {
+    std::fs::write(path, s).map(|_| true).map_err(file_error)
+}
+pub fn join(a: &str, b: &str) -> String {
+    std::path::Path::new(a)
+        .join(b)
+        .to_string_lossy()
+        .into_owned()
+}
+pub fn env(name: &str) -> Option<String> {
+    if name.is_empty() || name.contains(['=', '\0']) {
+        return None;
+    }
+    std::env::var(name).ok()
+}
+pub fn time() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64
+}
+pub fn random(seed: i64) -> i64 {
+    seed.wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407)
+}

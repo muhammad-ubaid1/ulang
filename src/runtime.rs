@@ -22,19 +22,20 @@ fn print_value(value: impl std::fmt::Display) {
 
 fn trap(line: usize, column: usize, message: &str) -> ! {
     flush();
-    eprintln!("{FILE}:{line}:{column} {message}");
+    let (start, file) = SOURCES[SOURCES.partition_point(|(start, _)| *start <= line) - 1];
+    eprintln!("{file}:{}:{column} {message}", line - start + 1);
     std::process::exit(3)
 }
 
-fn checked(value: Option<i64>, line: usize, column: usize) -> i64 {
+fn checked<T>(value: Option<T>, line: usize, column: usize) -> T {
     match value {
         Some(n) => n,
         None => trap(line, column, "R001 overflow"),
     }
 }
 
-fn divisor(value: i64, line: usize, column: usize) -> i64 {
-    if value == 0 {
+fn divisor<T: Default + PartialEq>(value: T, line: usize, column: usize) -> T {
+    if value == T::default() {
         trap(line, column, "R002 zero divisor");
     }
     value
@@ -117,6 +118,14 @@ trait Depth {
     }
 }
 impl Depth for i64 {}
+impl Depth for i8 {}
+impl Depth for i16 {}
+impl Depth for i32 {}
+impl Depth for u8 {}
+impl Depth for u16 {}
+impl Depth for u32 {}
+impl Depth for u64 {}
+impl Depth for f64 {}
 impl Depth for bool {}
 impl Depth for String {}
 impl Depth for std::ops::Range<i64> {}
@@ -178,4 +187,14 @@ fn set_remove<T: PartialEq>(items: &mut Vec<T>, value: &T) -> bool {
     } else {
         false
     }
+}
+
+fn shift(count: i64, bits: u32, line: usize, col: usize) -> u32 {
+    if count < 0 || count >= i64::from(bits) {
+        trap(line, col, "R009 invalid shift count")
+    }
+    count as u32
+}
+fn converted<T>(value: Option<T>, line: usize, col: usize) -> T {
+    value.unwrap_or_else(|| trap(line, col, "R008 conversion out of range"))
 }

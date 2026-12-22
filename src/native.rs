@@ -5,9 +5,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-struct Temp(PathBuf);
+pub(crate) struct Temp(pub PathBuf);
 impl Temp {
-    fn new(root: &Path) -> Result<Self, String> {
+    pub(crate) fn new(root: &Path) -> Result<Self, String> {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -49,6 +49,7 @@ pub fn compile(
     out: Option<&Path>,
     release: bool,
     emit: Option<&Path>,
+    args: &[std::ffi::OsString],
 ) -> Result<i32, String> {
     let root = out
         .map(parent)
@@ -86,6 +87,7 @@ pub fn compile(
         Ok(0)
     } else {
         let status = Command::new(&bin)
+            .args(args)
             .status()
             .map_err(|e| format!("cannot execute native program: {e}"))?;
         match status.code() {

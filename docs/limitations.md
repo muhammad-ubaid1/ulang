@@ -1,11 +1,20 @@
 # Limits and portability
 
-- A program is one file. Modules, package resolution, file APIs and
-  formatting tools are pending. Strings iterate by Unicode scalar without
+- A project allows up to 128 modules, 32 active import levels and 65,536
+  tokens in total. Dependency directories must be inside the package.
+  The manifest uses a small documented TOML subset. There is no registry,
+  dependency download, installation script or generated package lockfile.
+- Formatting handles indentation and trailing whitespace in one source file.
+  Tests are discovered in the entry module. File reads buffer whole files.
+  Programs have the host user's file and environment access.
+- Constants support scalar operators on numbers, strings and booleans.
+  They must precede uses. String constant results are limited to 4,096
+  UTF-8 bytes. Float literals require a decimal point and omit exponents.
+- Strings iterate by Unicode scalar without
   normalization or grapheme segmentation.
 - Match is a statement. Patterns cover a single variant with zero or one
   binding, or a wildcard. There are no guards, nested patterns or generic
-  user enums. Variants occupy a shared namespace.
+  user enums. Variants occupy a shared namespace within each module.
 - Functions and records require explicit type arguments. There is no
   specialization or type argument inference. When instantiating a user
   generic inside a generic declaration, use closed types or bare type
@@ -36,7 +45,7 @@
   The return checker recognizes literal true loops, but does not prove
   general loop invariants. User programs may loop forever. There is no
   automatic execution timeout outside the test harness.
-- 128 KiB of UTF-8 source, 8,192 tokens including newline tokens and EOF,
+- Per file, 128 KiB of UTF-8 source, 8,192 tokens including newline tokens and EOF,
   32 nested blocks including the function body and 96 active Pratt calls. Source reading stops after 131,073 bytes.
   Generated code is bounded by these limits and one temporary per tree node.
   Large expressions can still cost substantial rustc time and memory.

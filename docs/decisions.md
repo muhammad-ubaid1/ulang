@@ -73,3 +73,20 @@ locations after the existing location and code prefix.
   EOF, an empty line and failure while allowing `?` before matching on
   presence. The standard library shares conversion primitives across
   engines, so independent byte fixtures cover malformed inputs.
+
+## M5
+
+- Use explicit imports and one root per package. Resolve vendored source
+  in the checkout and reject ambiguous names. Pin local sources with the
+  containing Git revision. Before supporting external dependencies, define
+  a lockfile with package identities, immutable revisions, content digests
+  and a frozen offline mode. Avoid installation scripts.
+- Keep the manifest grammar small enough to implement without dependencies.
+  Use one compiler pipeline for source files and packages so diagnostics
+  and code generation have the same rules.
+- Use suffixes for integer widths and named operations for wrapping, shifts
+  and conversions. The default integer remains signed 64-bit. Keep Float
+  out of map keys because NaN equality is nonreflexive.
+- Format whitespace conservatively so comments stay beside their original
+  code and line separators retain their meaning. Use a temporary file in
+  the same directory and replace the original after checking token equality.

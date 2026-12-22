@@ -1,16 +1,20 @@
-program    = lines { ( function | record | enumeration ) lines } EOF ;
+program    = lines { "import" identifier separator }
+             { [ "pub" ] ( function | record | enumeration | constant [ separator ] ) lines } EOF ;
+constant   = "const" identifier [ ":" type ] "=" lines expression ;
+qualified  = identifier [ "." identifier ] ;
+width      = "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" ;
 function   = "fn" lines identifier [ parameters ] lines "(" [ parameter { "," parameter } ] ")"
              lines [ "->" lines (type | "Unit") lines ] block ;
 parameter  = identifier ":" type ;
 record     = "struct" identifier [ parameters ] lines "{" lines parameter { ("," lines | newline lines) parameter } [","] lines "}" ;
-type       = "Int" | "Bool" | "String" | "Bytes" | "Range" | identifier [ types ]
+type       = width | "Float" | "Int" | "Bool" | "String" | "Bytes" | "Range" | qualified [ types ]
            | ("List" | "Option" | "Set") "<" type ">"
            | ("Result" | "Map") "<" type "," type ">" | "[" type ";" integer "]"
            | "(" type "," type { "," type } ")" ;
 block      = "{" lines [ statement { separator statement } [ separator ] ] "}" ;
 lines      = { newline } ;
 separator  = (";" | newline) lines ;
-statement  = ("let" | "var") identifier [ ":" type ] "=" lines expression
+statement  = constant | ("let" | "var") identifier [ ":" type ] "=" lines expression
            | place "=" lines expression | "print" "(" expression ")" | call [ "?" ]
            | place "." identifier arguments | block | branch | match
            | "while" lines expression lines block
@@ -18,7 +22,7 @@ statement  = ("let" | "var") identifier [ ":" type ] "=" lines expression
            | "break" | "continue" | "return" [ expression ] ;
 place      = identifier { "[" expression "]" | "." (integer | identifier) } ;
 branch     = "if" lines expression lines block [ lines "else" lines (block | branch) ] ;
-call       = identifier [ types ] arguments ;
+call       = qualified [ types ] arguments ;
 arguments  = "(" [ expression { "," expression } ] ")" ;
 expression = or [ ".." lines or ] ;
 or         = and { "||" lines and } ;
@@ -27,10 +31,10 @@ comparison = sum [ ("==" | "!=" | "<" | ">" | "<=" | ">=") lines sum ] ;
 sum        = product { ("+" | "-") lines product } ;
 product    = atom { ("*" | "/" | "%") lines atom } ;
 atom       = ("-" | "!") lines atom | primary { "?" | "[" expression "]" | "." (integer | identifier [arguments]) } ;
-primary    = integer | "true" | "false" | identifier | call | string | bytes
+primary    = integer [ width | "." digit { digit } ] | "true" | "false" | qualified | call | string | bytes
            | "(" expression { "," expression } ")"
            | "[" [expression { "," expression } [","]] "]"
-           | identifier [ types ] "{" lines field { "," lines field } [","] lines "}" ;
+           | qualified [ types ] "{" lines field { "," lines field } [","] lines "}" ;
 field      = identifier ":" expression ;
 string     = '"' { character | escape } '"' ;
 bytes      = 'b"' { character | escape | '\x' hex hex } '"' ;
@@ -42,7 +46,7 @@ identifier = (letter | "_") { letter | digit | "_" } ;
 letter     = "A" … "Z" | "a" … "z" ;
 digit      = "0" … "9" ;
 newline    = LF | CR LF ;
-(* Exactly one main is required. Unicode escapes have 1 to 6 hex digits
+(* An executable requires exactly one main. Test suites may omit it. Unicode escapes have 1 to 6 hex digits
    and must name a Unicode scalar. See spec.md for reserved words.
    Skip spaces, tabs and // comments through the next line end (exclusive).
    Skip newlines inside parentheses and brackets. A newline immediately
@@ -52,4 +56,4 @@ types       = "<" type { "," type } ">" ;
 enumeration = "enum" identifier lines "{" lines variant { ("," lines | newline lines) variant } [","] lines "}" ;
 variant     = identifier [ "(" type ")" ] ;
 match       = "match" expression lines "{" lines arm { "," lines arm } [","] lines "}" ;
-arm         = identifier [ "(" identifier ")" ] "=>" lines statement ;
+arm         = qualified [ "(" identifier ")" ] "=>" lines statement ;

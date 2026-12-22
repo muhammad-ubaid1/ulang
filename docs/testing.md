@@ -131,3 +131,23 @@ ten minutes. The suite fails on zero discovered tests or any skip.
 - Seed 40404 generates 80 ordered map inserts and removals. An independent
   Python dictionary gives the expected final key and value sequence.
   With `--extended` the suite runs ten batches of 80 operations.
+
+## M5 checks
+
+Run `python3 tests/m5.py target/release/ulang` on Linux or
+`python tests/m5.py target/release/ulang.exe` on Windows.
+The verification runner uses both compiler profiles with a 600-second
+suite timeout. Each child gets 60 seconds. Missing tests and skips fail.
+
+- Compare interpreter, run and standalone debug and optimized executables
+  in temporary directories with spaces. Exercise sibling modules, local
+  dependencies, public types, private names, duplicate exports, cycles,
+  invalid paths and diagnostic locations. Symlink escape probes run on Unix.
+- Check the word counter on Unicode and CRLF input, missing files and
+  invalid UTF-8. Run every Rust-highlighted ULang snippet in the README
+  against independently specified output in the interpreter and native run.
+- Check LF and CRLF formatting twice, including comments and braces in
+  strings. Check project creation, test discovery, failures and JSON.
+- Exercise all integer widths with Python-derived boundary values,
+  checked traps and wrapping arithmetic. Cover binary64 signed zero,
+  NaN, infinity, comparisons and fallible conversions.

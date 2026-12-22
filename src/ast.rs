@@ -3,6 +3,7 @@ pub type Id = usize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Type {
+    Number(crate::numeric::Number),
     Int,
     Bool,
     Text,
@@ -53,6 +54,8 @@ impl Binary {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expr<Name> {
     Int(i64),
+    Fixed(i128, crate::numeric::Number),
+    Float(u64),
     Bool(bool),
     Read(Name),
     Neg(Id),
@@ -223,6 +226,19 @@ pub enum Tag {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Builtin {
+    Numeric(crate::numeric::Op),
+    Args,
+    ReadText,
+    WriteText,
+    Join,
+    Exists,
+    Env,
+    Time,
+    Random,
+    Sorted,
+    Search,
+    Abs,
+    Assert,
     ReadLine,
     ReadInt,
     ReadBool,
@@ -234,13 +250,25 @@ pub enum Builtin {
 impl Builtin {
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name {
+            "args" => Self::Args,
+            "read_text" => Self::ReadText,
+            "write_text" => Self::WriteText,
+            "path_join" => Self::Join,
+            "exists" => Self::Exists,
+            "env" => Self::Env,
+            "unix_time" => Self::Time,
+            "random" => Self::Random,
+            "sorted" => Self::Sorted,
+            "search" => Self::Search,
+            "abs" => Self::Abs,
+            "assert" => Self::Assert,
             "read_line" => Self::ReadLine,
             "read_int" => Self::ReadInt,
             "read_bool" => Self::ReadBool,
             "parse_int" => Self::ParseInt,
             "parse_bool" => Self::ParseBool,
             "decode_utf8" => Self::Decode,
-            _ => return None,
+            _ => Self::Numeric(crate::numeric::Op::parse(name)?),
         })
     }
 }

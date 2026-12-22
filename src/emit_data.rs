@@ -7,6 +7,7 @@ use std::fmt::Write;
 
 pub fn rust_type(ty: &Type) -> String {
     match ty {
+        Type::Number(t) => t.rust().into(),
         Type::Int => "i64".into(),
         Type::Bool => "bool".into(),
         Type::Unit => "()".into(),
@@ -237,6 +238,27 @@ pub fn emit(tree: &[TypedNode], i: usize, line: usize, col: usize) -> String {
         Expr::Empty(_) => "Vec::new()".into(),
         Expr::Try(base) => format!("v{base}?"),
         Expr::Builtin(op, args) => match op {
+            Builtin::Numeric(op) => numeric(*op, args, tree, &loc),
+            Builtin::Args => {
+                "std::env::args_os().skip(1).map(|s|s.to_string_lossy().into_owned()).collect()"
+                    .into()
+            }
+            Builtin::ReadText => format!("input::read_text(&v{})", args[0]),
+            Builtin::WriteText => format!("input::write_text(&v{},&v{})", args[0], args[1]),
+            Builtin::Join => format!("input::join(&v{},&v{})", args[0], args[1]),
+            Builtin::Exists => format!("std::path::Path::new(&v{}).exists()", args[0]),
+            Builtin::Env => format!("input::env(&v{})", args[0]),
+            Builtin::Time => "input::time()".into(),
+            Builtin::Random => format!("input::random(v{})", args[0]),
+            Builtin::Abs => format!("checked(v{}.checked_abs(),{loc})", args[0]),
+            Builtin::Assert => {
+                format!("if !v{} {{trap({loc},\"R007 assertion failed\")}}", args[0])
+            }
+            Builtin::Sorted => format!("{{let mut data=v{};data.sort();data}}", args[0]),
+            Builtin::Search => format!(
+                "v{}.iter().position(|v|*v==v{}).map_or(-1,|i|i as i64)",
+                args[0], args[1]
+            ),
             Builtin::ReadLine => "input::read_line()".into(),
             Builtin::ReadInt => {
                 "input::read_line().and_then(|s|s.as_deref().map(input::parse_int).transpose())"
@@ -297,5 +319,46 @@ pub fn emit(tree: &[TypedNode], i: usize, line: usize, col: usize) -> String {
             _ => unreachable!("checked method"),
         },
         _ => unreachable!("checked data expression"),
+    }
+}
+
+fn numeric(op: crate::numeric::Op, args: &[usize], tree: &[TypedNode], loc: &str) -> String {
+    use crate::numeric::{Number, Op};
+    let a = args[0];
+    let b = || args[1];
+    match op {
+        Op::Cast(target, recover) => {
+            let t = target.rust();
+            let expr = if target == Number::Float {
+                format!("Some(v{a} as f64)")
+            } else if tree[a].ty == Type::Number(Number::Float) {
+                format!(
+                    "if v{a}.is_finite(){{{t}::try_from(v{a}.trunc() as i128).ok()}}else{{None}}"
+                )
+            } else {
+                format!("{t}::try_from(v{a}).ok()")
+            };
+            if recover {
+                format!("({expr}).ok_or_else(||String::from(\"conversion out of range\"))")
+            } else {
+                format!("converted({expr},{loc})")
+            }
+        }
+        Op::Sqrt => format!("v{a}.sqrt()"),
+        Op::Not => format!("!v{a}"),
+        Op::And => format!("v{a}&v{}", b()),
+        Op::Or => format!("v{a}|v{}", b()),
+        Op::Xor => format!("v{a}^v{}", b()),
+        Op::WrapAdd => format!("v{a}.wrapping_add(v{})", b()),
+        Op::WrapSub => format!("v{a}.wrapping_sub(v{})", b()),
+        Op::WrapMul => format!("v{a}.wrapping_mul(v{})", b()),
+        Op::Left | Op::Right => {
+            let symbol = if op == Op::Left { "<<" } else { ">>" };
+            format!(
+                "v{a}{symbol}shift(v{},{}::BITS,{loc})",
+                b(),
+                rust_type(&tree[a].ty)
+            )
+        }
     }
 }

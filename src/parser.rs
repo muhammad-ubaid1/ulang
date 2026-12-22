@@ -9,22 +9,27 @@ use crate::{
 };
 
 fn builtin_type(name: &str) -> bool {
-    matches!(
-        name,
-        "Int"
-            | "Bool"
-            | "Unit"
-            | "Bytes"
-            | "String"
-            | "List"
-            | "Range"
-            | "Option"
-            | "Result"
-            | "Map"
-            | "Set"
-    )
+    crate::numeric::Number::parse(name).is_some()
+        || matches!(
+            name,
+            "Int"
+                | "Bool"
+                | "Unit"
+                | "Bytes"
+                | "String"
+                | "List"
+                | "Range"
+                | "Option"
+                | "Result"
+                | "Map"
+                | "Set"
+        )
 }
+#[cfg(test)]
 pub fn parse(tokens: Vec<Token<'_>>) -> Result<Program<&str>> {
+    parse_mode(tokens, false)
+}
+pub fn parse_mode(tokens: Vec<Token<'_>>, testing: bool) -> Result<Program<&str>> {
     let records = tokens
         .windows(2)
         .filter(|pair| matches!(pair[0].text, "struct" | "enum") && pair[1].kind == Kind::Ident)
@@ -32,14 +37,16 @@ pub fn parse(tokens: Vec<Token<'_>>) -> Result<Program<&str>> {
         .collect();
     Parser {
         records,
+        constants: vec![],
         params: vec![],
         tokens,
         cursor: 0,
         tree: vec![],
     }
-    .program()
+    .program(testing)
 }
 struct Parser<'s> {
+    constants: Vec<(&'s str, Expr<&'s str>)>,
     records: Vec<&'s str>,
     params: Vec<&'s str>,
     tokens: Vec<Token<'s>>,
@@ -93,8 +100,9 @@ impl<'s> Parser<'s> {
             return Err(self.error("E102", "type nesting limit reached"));
         }
         self.lines();
-        let ty = if self.word("Int") {
-            Type::Int
+        let ty = if let Some(t) = crate::numeric::Number::parse(self.peek().text) {
+            self.cursor += 1;
+            t.ty()
         } else if self.word("Bool") {
             Type::Bool
         } else if self.word("String") {
@@ -309,13 +317,59 @@ impl<'s> Parser<'s> {
             span: name.span,
         })
     }
-    fn program(mut self) -> Result<Program<&'s str>> {
+    fn binding(&mut self) -> Result<Token<'s>> {
+        let name = self.name()?;
+        if self.constants.iter().any(|(key, _)| *key == name.text) {
+            return Err(Error::at(name.span, "E222", "cannot shadow a constant"));
+        }
+        Ok(name)
+    }
+    fn constant(&mut self) -> Result<Statement<&'s str>> {
+        let name = self.name()?;
+        if self.constants.iter().any(|(k, _)| *k == name.text) {
+            return Err(Error::at(name.span, "E222", "duplicate constant"));
+        }
+        let ty = if self.take(Kind::Colon) {
+            Some(self.ty(false)?)
+        } else {
+            None
+        };
+        self.expect(Kind::Assign, "= after constant")?;
+        let nodes = self.expression(false)?;
+        let value = crate::typecheck::constant(nodes, ty)?;
+        self.constants.push((name.text, value.clone()));
+        // Retain the binding for duplicate-name and assignment checks in blocks.
+        Ok(Statement {
+            action: Action::Bind {
+                name: name.text,
+                span: name.span,
+                mutable: false,
+                annotation: None,
+            },
+            tree: vec![Node {
+                expr: value,
+                span: name.span,
+            }],
+            span: name.span,
+        })
+    }
+    fn program(mut self, testing: bool) -> Result<Program<&'s str>> {
         let mut functions = Vec::new();
         let mut records = vec![];
         let mut main = None;
         self.lines();
         while self.peek().kind != Kind::Eof {
             self.params.clear();
+            if self.word("const") {
+                self.constant()?;
+                if !self.take(Kind::Semicolon)
+                    && !matches!(self.peek().kind, Kind::Newline | Kind::Eof)
+                {
+                    return Err(self.error("E108", "expected constant separator"));
+                }
+                self.lines();
+                continue;
+            }
             let is_enum = self.word("enum");
             if is_enum || self.word("struct") {
                 records.push(self.record(is_enum)?);
@@ -333,7 +387,7 @@ impl<'s> Parser<'s> {
             let mut params = vec![];
             if !self.take(Kind::Close) {
                 loop {
-                    let param = self.name()?;
+                    let param = self.binding()?;
                     self.lines();
                     self.expect(Kind::Colon, ": before parameter type")?;
                     self.lines();
@@ -380,7 +434,7 @@ impl<'s> Parser<'s> {
             });
             self.lines();
         }
-        let main = main.ok_or_else(|| {
+        let main = main.or_else(|| testing.then_some(0)).ok_or_else(|| {
             Error::at(
                 functions.first().map_or(self.peek().span, |f| f.span),
                 "E101",
@@ -399,10 +453,15 @@ impl<'s> Parser<'s> {
             return Err(self.error("E102", "block nesting limit reached"));
         }
         self.expect(Kind::LeftBrace, "{")?;
+        let base = self.constants.len();
         let mut body = vec![];
         self.lines();
         while !self.take(Kind::RightBrace) {
-            body.push(self.statement(depth + 1)?);
+            if self.word("const") {
+                body.push(self.constant()?);
+            } else {
+                body.push(self.statement(depth + 1)?);
+            }
             if !self.take(Kind::Semicolon)
                 && !matches!(
                     self.peek().kind,
@@ -413,6 +472,7 @@ impl<'s> Parser<'s> {
             }
             self.lines();
         }
+        self.constants.truncate(base);
         Ok(body)
     }
     fn expression(&mut self, inside: bool) -> Result<Vec<Node<&'s str>>> {
@@ -426,7 +486,7 @@ impl<'s> Parser<'s> {
         let first = self.peek();
         let mut tree = vec![];
         let action = if self.take(Kind::Let) || self.word("var") {
-            let token = self.name()?;
+            let token = self.binding()?;
             let annotation = if self.take(Kind::Colon) {
                 Some(self.ty(false)?)
             } else {
@@ -466,7 +526,7 @@ impl<'s> Parser<'s> {
             while !self.take(Kind::RightBrace) {
                 let variant = self.name()?;
                 let binding = if self.take(Kind::Open) {
-                    let name = self.name()?;
+                    let name = self.binding()?;
                     self.expect(Kind::Close, ") after payload binding")?;
                     Some(name.text)
                 } else {
@@ -508,7 +568,7 @@ impl<'s> Parser<'s> {
             };
             Action::If(yes, no)
         } else if self.word("for") {
-            let var = self.name()?;
+            let var = self.binding()?;
             if !self.word("in") {
                 return Err(self.error("E101", "expected in after loop variable"));
             }
@@ -553,7 +613,12 @@ impl<'s> Parser<'s> {
         } else {
             return Err(self.error("E107", "expected statement or closing brace"));
         };
-        let span = Span::new(first.span.start, self.tokens[self.cursor - 1].span.end);
+        // A module-qualified name can have a different byte length after resolution.
+        let span = if matches!(action, Action::Assign(_)) {
+            first.span
+        } else {
+            Span::new(first.span.start, self.tokens[self.cursor - 1].span.end)
+        };
         Ok(Statement { action, tree, span })
     }
     fn arguments(&mut self, depth: u8) -> Result<Vec<Id>> {
@@ -680,7 +745,18 @@ impl<'s> Parser<'s> {
                 self.cursor += 1;
                 self.lines();
                 let next = self.peek();
-                if next.kind == Kind::Integer && magnitude(next) == Some(i64::MIN.unsigned_abs()) {
+                if next.kind == Kind::Fixed
+                    && fixed_literal(next, true)
+                        .is_ok_and(|(_, t, n)| t.signed() && n == t.bounds().0)
+                {
+                    self.cursor += 1;
+                    self.push(
+                        fixed_literal(next, true)?.0,
+                        Span::new(token.span.start, next.span.end),
+                    )
+                } else if next.kind == Kind::Integer
+                    && magnitude(next) == Some(i64::MIN.unsigned_abs())
+                {
                     self.cursor += 1;
                     self.push(
                         Expr::Int(i64::MIN),
@@ -713,6 +789,21 @@ impl<'s> Parser<'s> {
                     )
                 };
                 self.push(expr, token.span)
+            }
+            Kind::Fixed => {
+                self.cursor += 1;
+                self.push(fixed_literal(token, false)?.0, token.span)
+            }
+            Kind::Float => {
+                self.cursor += 1;
+                let f = token
+                    .text
+                    .replace('_', "")
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|x| x.is_finite())
+                    .ok_or_else(|| Error::at(token.span, "E103", "Float literal out of range"))?;
+                self.push(Expr::Float(f.to_bits()), token.span)
             }
             Kind::Integer => {
                 let value = magnitude(token)
@@ -759,7 +850,13 @@ impl<'s> Parser<'s> {
                     if !types.is_empty() {
                         return Err(self.error("E218", "expected generic call or record literal"));
                     }
-                    self.push(Expr::Read(token.text), token.span)
+                    let value = self
+                        .constants
+                        .iter()
+                        .rev()
+                        .find(|(k, _)| *k == token.text)
+                        .map_or(Expr::Read(token.text), |(_, v)| v.clone());
+                    self.push(value, token.span)
                 }
             }
             _ => return Err(self.error("E104", "expected an expression")),
@@ -795,6 +892,30 @@ impl<'s> Parser<'s> {
         }
         Ok(left)
     }
+}
+fn fixed_literal(
+    token: Token<'_>,
+    negative: bool,
+) -> Result<(Expr<&'_ str>, crate::numeric::Number, i128)> {
+    let i = token.text.find(['i', 'u']).unwrap();
+    let t = crate::numeric::Number::parse(&token.text[i..]).unwrap();
+    let (lo, hi) = t.bounds();
+    let n = token.text[..i]
+        .replace('_', "")
+        .parse::<i128>()
+        .ok()
+        .map(|n| if negative { -n } else { n })
+        .filter(|n| (lo..=hi).contains(n))
+        .ok_or_else(|| Error::at(token.span, "E103", "integer outside declared width"))?;
+    Ok((
+        if t == crate::numeric::Number::I64 {
+            Expr::Int(n as i64)
+        } else {
+            Expr::Fixed(n, t)
+        },
+        t,
+        n,
+    ))
 }
 fn magnitude(token: Token<'_>) -> Option<u64> {
     token.text.replace('_', "").parse().ok()

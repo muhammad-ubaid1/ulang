@@ -1,7 +1,8 @@
-"""Cross-platform M0–M4 verification. No network or third-party Python packages."""
+"""Cross-platform M0–M5 verification. No network or third-party Python packages."""
 from pathlib import Path
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -30,6 +31,11 @@ def main():
     if not __debug__ or os.environ.get("PYTHONOPTIMIZE"):
         raise SystemExit("enable Python assertions to run the original oracle")
     os.environ["CARGO_TARGET_DIR"] = str(ROOT / "target")
+    print(sys.version, sys.platform, flush=True)
+    run("rustc", "-Vv")
+    run("cargo", "-V")
+    if os.name != "nt" and shutil.which("cc"):
+        run("cc", "--version")
     run("cargo", "fmt", "--all", "--", "--check")
     run("rustfmt", "--edition", "2021", "--check", "src/runtime.rs")
     run("cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings")
@@ -45,6 +51,7 @@ def main():
         run(sys.executable, "tests/m2.py", compiler, *sys.argv[1:], timeout=300)
         run(sys.executable, "tests/m3.py", compiler, *sys.argv[1:], timeout=600)
         run(sys.executable, "tests/m4.py", compiler, *sys.argv[1:], timeout=600)
+        run(sys.executable, "tests/m5.py", compiler, *sys.argv[1:], timeout=600)
     hello = ROOT / "target" / ("hello" + SUFFIX)
     run(TOOL, "build", "examples/hello.ulg", "-o", hello)
     if run(hello, timeout=15) != b"14\ntrue\n":

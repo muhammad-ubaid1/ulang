@@ -4,10 +4,12 @@ use crate::{
     ir::TypedNode,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Unit,
     Int(i64),
+    Fixed(i128, crate::numeric::Number),
+    Float(f64),
     Bool(bool),
     Text(String),
     Seq(Vec<Value>),
@@ -16,6 +18,9 @@ pub enum Value {
 }
 #[derive(Debug, PartialEq, Eq)]
 pub enum Trap {
+    Assertion,
+    Conversion,
+    Shift,
     Overflow,
     Zero,
     Depth,
@@ -145,6 +150,7 @@ pub fn evaluate(
     id: usize,
     values: &[Value],
     locals: &mut [Value],
+    arguments: &[std::ffi::OsString],
 ) -> Result<Value, Trap> {
     let node = &tree[id];
     let copy = |ids: &[usize]| ids.iter().map(|&i| values[i].clone()).collect::<Vec<_>>();
@@ -152,7 +158,17 @@ pub fn evaluate(
         Expr::Construct(tag, value) => {
             Value::Tagged(*tag, value.map(|i| Box::new(values[i].clone())))
         }
-        Expr::Builtin(op, args) => input(*op, args, values),
+        Expr::Builtin(Builtin::Numeric(op), args) => crate::numeric::eval(*op, args, values)?,
+        Expr::Builtin(Builtin::Assert, args) => {
+            if values[args[0]] != Value::Bool(true) {
+                return Err(Trap::Assertion);
+            }
+            Value::Unit
+        }
+        Expr::Builtin(Builtin::Abs, args) => {
+            Value::Int(values[args[0]].int().checked_abs().ok_or(Trap::Overflow)?)
+        }
+        Expr::Builtin(op, args) => input(*op, args, values, arguments),
         Expr::Empty(_) => Value::Seq(vec![]),
         Expr::Text(text) => Value::Text(text.clone()),
         Expr::Bytes(bytes) => Value::Seq(bytes.iter().map(|&b| Value::Int(b.into())).collect()),
@@ -320,11 +336,41 @@ fn lookup(items: &[Value], key: &Value, map: bool) -> Option<usize> {
         .position(|v| if map { &v.seq()[0] == key } else { v == key })
 }
 
-fn input(op: Builtin, args: &[usize], values: &[Value]) -> Value {
+fn input(op: Builtin, args: &[usize], values: &[Value], arguments: &[std::ffi::OsString]) -> Value {
     use crate::input;
     use Builtin::*;
     let arg = || &values[args[0]];
     let result = match op {
+        Args => {
+            return Value::Seq(
+                arguments
+                    .iter()
+                    .map(|s| Value::Text(s.to_string_lossy().into_owned()))
+                    .collect(),
+            )
+        }
+        ReadText => input::read_text(arg().text()).map(Value::Text),
+        WriteText => input::write_text(arg().text(), values[args[1]].text()).map(Value::Bool),
+        Join => return Value::Text(input::join(arg().text(), values[args[1]].text())),
+        Exists => return Value::Bool(std::path::Path::new(arg().text()).exists()),
+        Env => return Value::option(input::env(arg().text()).map(|s| Box::new(Value::Text(s)))),
+        Time => return Value::Int(input::time()),
+        Random => return Value::Int(input::random(arg().int())),
+        Sorted => {
+            let mut items = arg().seq().to_vec();
+            items.sort_by_key(Value::int);
+            return Value::Seq(items);
+        }
+        Search => {
+            return Value::Int(
+                arg()
+                    .seq()
+                    .iter()
+                    .position(|v| v == &values[args[1]])
+                    .map_or(-1, |i| i as i64),
+            )
+        }
+        Numeric(_) | Assert | Abs => unreachable!("trapping primitives"),
         ReadLine | ReadInt | ReadBool => input::read_line().and_then(|line| {
             line.map(|s| match op {
                 ReadInt => input::parse_int(&s).map(Value::Int),

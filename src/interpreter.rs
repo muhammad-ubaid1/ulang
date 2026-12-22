@@ -21,6 +21,12 @@ fn binary(op: Binary, left: Value, right: Value) -> Result<Value, Trap> {
     if let (Add, Value::Text(a), Value::Text(b)) = (op, &left, &right) {
         return Ok(Value::Text(format!("{a}{b}")));
     }
+    if let (Value::Fixed(x, t), Value::Fixed(y, _)) = (&left, &right) {
+        return crate::numeric::fixed(op, *t, *x, *y);
+    }
+    if let (Value::Float(x), Value::Float(y)) = (&left, &right) {
+        return Ok(crate::numeric::float(op, *x, *y));
+    }
     if op == Range {
         return Ok(Value::Range(left.int(), right.int()));
     }
@@ -43,8 +49,11 @@ fn binary(op: Binary, left: Value, right: Value) -> Result<Value, Trap> {
 }
 fn trap_message(source: &Source, span: Span, trap: Trap) -> String {
     let reason = match trap {
+        Trap::Conversion => "R008 conversion out of range",
+        Trap::Shift => "R009 invalid shift count",
         Trap::Overflow => "R001 overflow",
         Trap::Zero => "R002 zero divisor",
+        Trap::Assertion => "R007 assertion failed",
         Trap::Bounds => "R004 index out of bounds",
         Trap::Byte => "R005 byte out of range",
         Trap::Nesting => "R006 data nesting limit exceeded",
@@ -69,6 +78,7 @@ struct Interpreter<'a, W> {
     program: &'a Program,
     source: &'a Source,
     output: W,
+    args: &'a [std::ffi::OsString],
 }
 impl<W: Write> Interpreter<'_, W> {
     fn call(&mut self, id: usize, mut locals: Vec<Value>, depth: usize) -> Execution<Value> {
@@ -134,6 +144,8 @@ impl<W: Write> Interpreter<'_, W> {
                 }
                 Action::Print => {
                     match value {
+                        Value::Fixed(n, _) => writeln!(self.output, "{n}"),
+                        Value::Float(f) => writeln!(self.output, "{f}"),
                         Value::Int(n) => writeln!(self.output, "{n}"),
                         Value::Bool(b) => writeln!(self.output, "{b}"),
                         Value::Text(text) => writeln!(self.output, "{text}"),
@@ -193,9 +205,11 @@ impl<W: Write> Interpreter<'_, W> {
             let node = &tree[i];
             let result = match node.expr {
                 Expr::Int(n) => Ok(Value::Int(n)),
+                Expr::Fixed(n, t) => Ok(Value::Fixed(n, t)),
+                Expr::Float(bits) => Ok(Value::Float(f64::from_bits(bits))),
                 Expr::Bool(b) => Ok(Value::Bool(b)),
                 Expr::Read(id) => Ok(locals[id.0].clone()),
-                Expr::Neg(id) => narrow(-i128::from(values[id].int())),
+                Expr::Neg(id) => crate::numeric::negate(&values[id]),
                 Expr::Not(id) => Ok(Value::Bool(values[id] == Value::Bool(false))),
                 Expr::Try(base) => {
                     let (tag, payload) = values[base].parts();
@@ -214,7 +228,7 @@ impl<W: Write> Interpreter<'_, W> {
                 }
                 Expr::Bin(Binary::And | Binary::Or, _, b) => Ok(values[b].clone()),
                 Expr::Bin(op, a, b) => binary(op, values[a].clone(), values[b].clone()),
-                _ => values::evaluate(tree, i, &values, locals),
+                _ => values::evaluate(tree, i, &values, locals, self.args),
             };
             let value = result.map_err(|trap| (3, trap_message(self.source, node.span, trap)))?;
             values[i] = value.clone();
@@ -237,7 +251,7 @@ impl<W: Write> Interpreter<'_, W> {
     }
 }
 
-pub fn interpret(program: &Program, source: &Source) -> Execution<()> {
+pub fn interpret(program: &Program, source: &Source, args: &[std::ffi::OsString]) -> Execution<()> {
     // Deep block nesting can multiply the host stack used by each ULang call.
     std::thread::scope(|scope| {
         let task = std::thread::Builder::new()
@@ -245,6 +259,7 @@ pub fn interpret(program: &Program, source: &Source) -> Execution<()> {
             .spawn_scoped(scope, || {
                 let mut engine = Interpreter {
                     program,
+                    args,
                     source,
                     output: std::io::stdout().lock(),
                 };
@@ -270,4 +285,55 @@ fn widened_arithmetic() {
         Err(Trap::Overflow)
     );
     assert_eq!(binary(Binary::Div, Int(0), Int(0)), Err(Trap::Zero));
+}
+
+pub fn fold(tree: &[TypedNode]) -> crate::diagnostic::Result<Expr<&'static str>> {
+    let mut data = vec![Value::Unit; tree.len()];
+    let mut i = 0;
+    while i < tree.len() {
+        let node = &tree[i];
+        let v = match &node.expr {
+            Expr::Int(n) => Ok(Value::Int(*n)),
+            Expr::Fixed(n, t) => Ok(Value::Fixed(*n, *t)),
+            Expr::Float(bits) => Ok(Value::Float(f64::from_bits(*bits))),
+            Expr::Bool(b) => Ok(Value::Bool(*b)),
+            Expr::Text(s) => Ok(Value::Text(s.clone())),
+            Expr::Neg(a) => crate::numeric::negate(&data[*a]),
+            Expr::Not(a) => Ok(Value::Bool(data[*a] == Value::Bool(false))),
+            Expr::Bin(Binary::And | Binary::Or, _, b) => Ok(data[*b].clone()),
+            Expr::Bin(op, a, b) => binary(*op, data[*a].clone(), data[*b].clone()),
+            _ => unreachable!("pure constant"),
+        }
+        .map_err(|_| {
+            crate::diagnostic::Error::at(node.span, "E222", "constant arithmetic failed")
+        })?;
+        if matches!(&v,Value::Text(s) if s.len()>4096) {
+            return Err(crate::diagnostic::Error::at(
+                node.span,
+                "E222",
+                "constant string exceeds 4096 bytes",
+            ));
+        }
+        while let Some(end) = tree[i].shortcut {
+            if matches!(
+                (&tree[end].expr, &v),
+                (Expr::Bin(Binary::And, ..), Value::Bool(false))
+                    | (Expr::Bin(Binary::Or, ..), Value::Bool(true))
+            ) {
+                i = end
+            } else {
+                break;
+            }
+        }
+        data[i] = v;
+        i += 1;
+    }
+    Ok(match data.pop().unwrap() {
+        Value::Int(n) => Expr::Int(n),
+        Value::Fixed(n, t) => Expr::Fixed(n, t),
+        Value::Float(f) => Expr::Float(f.to_bits()),
+        Value::Bool(b) => Expr::Bool(b),
+        Value::Text(s) => Expr::Text(s),
+        _ => unreachable!("scalar constant"),
+    })
 }

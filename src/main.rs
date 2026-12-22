@@ -12,12 +12,15 @@ mod ir;
 mod lexer;
 mod literal;
 mod native;
+mod numeric;
 mod parser;
+mod project;
 mod resolver;
 mod source;
 mod span;
 mod tagged;
 mod token;
+mod tooling;
 mod typecheck;
 mod values;
 
