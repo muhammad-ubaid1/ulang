@@ -339,10 +339,18 @@ impl<'s> Parser<'s> {
         let value = crate::typecheck::constant(nodes, ty)?;
         self.constants.push((name.text, value.clone()));
         // Retain the binding for duplicate-name and assignment checks in blocks.
-        Ok(Statement{
-            action: Action::Bind {name:name.text,span:name.span,mutable:false,annotation:None},
-            tree:vec![Node{expr:value,span:name.span}],
-            span:name.span,
+        Ok(Statement {
+            action: Action::Bind {
+                name: name.text,
+                span: name.span,
+                mutable: false,
+                annotation: None,
+            },
+            tree: vec![Node {
+                expr: value,
+                span: name.span,
+            }],
+            span: name.span,
         })
     }
     fn program(mut self, testing: bool) -> Result<Program<&'s str>> {

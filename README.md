@@ -1,12 +1,12 @@
 # ULang
 
 ULang is a statically typed programming language created by **Muhammad Ubaid**.
-The M4 compiler supports typed functions, recursion, branches, loops, checked
-64-bit integers, booleans, UTF-8 strings, bytes, lists, fixed arrays, tuples
+The M5 compiler supports typed functions, recursion, branches, loops, checked
+signed and unsigned integers, binary64 floats, booleans, UTF-8 strings, bytes, lists, fixed arrays, tuples
 and records. It also includes generic functions and records, enums, Option,
 Result, pattern matching, ordered maps and sets, and typed input. Use the
 interpreter to try a program or compile a standalone native executable for
-your host.
+your host. Programs can import modules, read files and accept command-line arguments.
 
 Try [examples/hello.ulg](examples/hello.ulg).
 
@@ -70,10 +70,17 @@ from the checkout and ensure Cargo's bin directory is on PATH. Then try
 | Command | Behavior |
 |---|---|
 | `ulang --version` | Show the compiler version |
-| `ulang check FILE` | Validate the whole file without executing it |
+| `ulang check FILE` | Validate a source file or project without executing it |
 | `ulang interpret FILE` | Execute checked code in the reference interpreter |
 | `ulang build FILE -o OUTPUT` | Compile to a native executable without running it |
 | `ulang run FILE` | Compile a fresh executable, run it and clean up |
+| `ulang new NAME` | Create a project with an example and a test |
+| `ulang fmt FILE [--check]` | Format one source file or check it without writing |
+| `ulang test [FILE]` | Interpret the entry module's tests, defaulting to the current project |
+| `ulang check FILE --json` | Report a source error as a JSON object on stderr |
+
+Use a project directory or its `ULang.toml` as FILE for project commands.
+Pass program arguments after `--` for run or interpret.
 
 For build and run, add `--release` to optimize the generated program or
 `--emit-rust target/program.rs` to save the generated Rust. Both need
@@ -263,6 +270,31 @@ fn main() {
 
 This prints `2` and `done`. Removing the Stop arm produces a missing-case
 diagnostic during `ulang check`.
+
+## Build a command-line tool
+
+The [word counter](examples/word%20count) reads a UTF-8 file and calls
+a second module to count words. After the build above, try it from the
+repository root on Linux.
+
+```sh
+printf 'one two\nthree\n' > target/words.txt
+./target/release/ulang test "examples/word count"
+./target/release/ulang run "examples/word count" -- target/words.txt
+```
+
+In Windows PowerShell use the same project and a plain ASCII input.
+
+```powershell
+Set-Content -Encoding ascii target/words.txt 'one two three'
+.\target\release\ulang.exe test "examples/word count"
+.\target\release\ulang.exe run "examples/word count" -- target/words.txt
+```
+
+Expect `ok test_count` and then `3`. A missing input prints `file not found`.
+Use `ulang new demo` to create your own project, then `ulang test demo`
+and `ulang run demo`. See [projects, numbers and tools](docs/m5.md) for
+the manifest format, local dependencies and library functions.
 
 ## Development
 

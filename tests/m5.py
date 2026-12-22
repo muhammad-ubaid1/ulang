@@ -45,6 +45,18 @@ class Projects(unittest.TestCase):
         self.assertRegex(err, rb"E\d{3}")
         self.assertFalse(self.binary.exists())
 
+    def test_documentation(self):
+        readme=(ROOT/"README.md").read_text(encoding="utf8")
+        fence="```"
+        examples=[part.split(fence)[0] for part in readme.split(fence+"rust\n")[1:]]
+        outputs=["14\ntrue\n","2\n5\n","15\n","10\n99\n","Ada\nLin\n4\n",
+                 "43\n","hi\n42\n","2\ndone\n"]
+        self.assertEqual(len(examples),len(outputs))
+        for source,expected in zip(examples,outputs):
+            self.write("readme.ulg",source)
+            self.ok("interpret","readme.ulg",out=expected)
+            self.ok("run","readme.ulg",out=expected)
+
     def test_words(self):
         shutil.copytree(ROOT / "examples/word count", self.root / "word count")
         self.write("my input.txt", "x π\r\nthird\tfourth\n")
@@ -217,6 +229,27 @@ class Projects(unittest.TestCase):
             }
         }""")
         self.engines("n.ulg","1\n4294967295\n4\n3\n-2\n2.5\n-2\n-1\ntrue\ntrue\n")
+
+    def test_module_assignment_diagnostic(self):
+        self.write("a.ulg",'const K=1\npub fn f(){K="π"}')
+        self.write("main.ulg","import a\nfn main(){a.f()}")
+        self.invalid("main.ulg")
+
+    def test_project_guards(self):
+        self.write("app/main.ulg","import lib\nfn main(){lib.f()}")
+        self.write("app/lib.ulg","pub fn f(){}")
+        self.write("app/ULang.toml",'[package]\nname = "app"\nentry = "main.ulg"\n')
+        for path in ["app/main.ulg","app/lib.ulg","app/ULang.toml"]:
+            original=(self.root/path).read_bytes()
+            self.assertEqual(self.invoke(TOOL,"build","app","-o",path)[0],2)
+            self.assertEqual((self.root/path).read_bytes(),original)
+        self.write("app/ULang.toml",'[package]\nname = "app"\nentry = "main.ulg"\n[dependencies]\nlib = "../outside"\n')
+        self.reject("app")
+        if os.name != "nt":
+            self.write("outside.ulg","pub fn f(){}")
+            self.write("app/start.ulg","import escape\nfn main(){escape.f()}")
+            (self.root/"app/escape.ulg").symlink_to(self.root/"outside.ulg")
+            self.reject("app/start.ulg")
 
     def test_module_trap(self):
         self.write("a.ulg","pub fn fail(){\r\n    print(1/0)\r\n}")

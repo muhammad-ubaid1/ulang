@@ -1,6 +1,6 @@
 # ULang 0.1 language reference
 
-[Grammar](grammar.ebnf) · [Rule coverage](rules.md) · [Limits](limitations.md)
+[Projects, numbers and tools](m5.md) · [Grammar](grammar.ebnf) · [Rule coverage](rules.md) · [Limits](limitations.md)
 
 ## Source
 
@@ -14,8 +14,9 @@ import pub`. The name `main` is contextual.
 
 ## Programs
 
-Exactly one parameterless `fn main()` returns Unit. Top level allows
-function, enum and record declarations. Within braces a complete statement ends at newline,
+An executable has exactly one parameterless `fn main()` returning Unit.
+Top level allows imports followed by function, constant, enum and record
+declarations. See [M5](m5.md) for visibility and constant evaluation. Within braces a complete statement ends at newline,
 semicolon or the closing brace. A semicolon can separate statements on one
 line. Blank lines are harmless. Newlines inside parentheses or brackets and after `=`,
 a prefix operator or an infix operator continue a statement. A newline
@@ -67,28 +68,28 @@ From strongest to weakest binding power, parentheses group explicitly.
 | Operators | Associativity | Inputs | Result |
 |---|---|---|---|
 | field, method, index, slice and postfix `?` | left | see Practical data | depends on receiver |
-| unary `-` | right | Int | Int |
+| unary `-` | right | signed integer or Float | same as input |
 | unary `!` | right | Bool | Bool |
-| `* / %` | left | Int | Int |
-| `+ -` | left | Int, or two Strings for `+` | same as inputs |
-| `< <= > >=`, `== !=` | no chaining | ordering requires Int, equality requires two values of the same type | Bool |
+| `* / %` | left | same numeric type | same as inputs |
+| `+ -` | left | same numeric type, or two Strings for `+` | same as inputs |
+| `< <= > >=`, `== !=` | no chaining | ordering requires the same numeric type, equality requires two values of the same type | Bool |
 | `&&` | left | Bool | Bool |
 | `\|\|` | left | Bool | Bool |
 | `..` | no chaining | Int | Range |
 
 Logical AND skips its right operand when the left is false. Logical OR skips
 it when the left is true. Both operands are still statically checked.
-No conversions or truthiness. Operands evaluate once, left to right.
+No implicit conversions or truthiness. Operands evaluate once, left to right.
 Int spans −9223372036854775808 through 9223372036854775807. Literals
 are decimal with optional single underscores between digits. Leading zeros
 do not change the base. Only an immediately negated integer token may have
 magnitude 9223372036854775808. Parentheses around the positive magnitude
 alone do not qualify. Reject larger magnitudes at compile time.
 
-Division truncates toward zero. Remainder has the dividend's sign or is zero.
-Check every arithmetic result, including unary negation, in all profiles.
+Integer division truncates toward zero. Remainder has the dividend's sign or is zero.
+Check every integer result, including unary negation, in all profiles.
 Overflow, MIN / -1 and MIN % -1 trap with R001. Division or remainder
-by zero traps with R002. These are execution errors even for literal operands.
+by zero traps with R002. These are execution errors even for literal operands outside `const`.
 Flush preceding stdout before reporting the first trap at its operator.
 
 ## Diagnostics and tools
@@ -105,7 +106,8 @@ respectively. E211 reports invalid records and fields, E212 invalid methods,
 E213 missing collection context or array length mismatches and E214
 unsupported indexing or iteration. E215 covers variants and match arms,
 E216 incompatible propagation, E217 unhandled Results, E218 generic
-arguments and E219 invalid key types. R001, R002 and R003 denote overflow, zero divisor and call depth.
+arguments and E219 invalid key types. E220 covers project structure and imports,
+E221 private or unknown exports and E222 constant expressions. R001, R002 and R003 denote overflow, zero divisor and call depth.
 Neither check nor build executes the source. Interpret and native execution
 have identical observable language semantics.
 
@@ -120,6 +122,7 @@ have identical observable language semantics.
 External termination and resource exhaustion may prevent any diagnostic
 or normal exit. Recoverable failures use Result.
 R004, R005 and R006 denote bounds, byte range and excessive data nesting.
+R007 reports assertion failure, R008 invalid casts and R009 invalid shifts.
 
 ## Practical data
 
