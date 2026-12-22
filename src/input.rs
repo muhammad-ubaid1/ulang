@@ -1,6 +1,16 @@
 //! Standard input and conversion primitives used by both runtimes.
 use std::io::BufRead;
 
+pub fn arguments(
+    args: impl Iterator<Item = std::ffi::OsString>,
+) -> Result<Vec<String>, &'static str> {
+    args.map(|s| {
+        s.into_string()
+            .map_err(|_| "ARG001 invalid Unicode program argument")
+    })
+    .collect()
+}
+
 pub fn parse_int(s: &str) -> Result<i64, String> {
     s.trim().parse().map_err(|_| "invalid Int".into())
 }
@@ -44,13 +54,16 @@ pub fn read_text(path: &str) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(file_error)
 }
 pub fn write_text(path: &str, s: &str) -> Result<bool, String> {
-    std::fs::write(path, s).map(|_| true).map_err(file_error)
+    crate::replace::replace(std::path::Path::new(path), s.as_bytes())
+        .map(|_| true)
+        .map_err(file_error)
 }
 pub fn join(a: &str, b: &str) -> String {
     std::path::Path::new(a)
         .join(b)
-        .to_string_lossy()
-        .into_owned()
+        .into_os_string()
+        .into_string()
+        .expect("joining Unicode components preserves Unicode")
 }
 pub fn env(name: &str) -> Option<String> {
     if name.is_empty() || name.contains(['=', '\0']) {

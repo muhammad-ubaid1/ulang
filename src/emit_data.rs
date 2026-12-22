@@ -239,10 +239,7 @@ pub fn emit(tree: &[TypedNode], i: usize, line: usize, col: usize) -> String {
         Expr::Try(base) => format!("v{base}?"),
         Expr::Builtin(op, args) => match op {
             Builtin::Numeric(op) => numeric(*op, args, tree, &loc),
-            Builtin::Args => {
-                "std::env::args_os().skip(1).map(|s|s.to_string_lossy().into_owned()).collect()"
-                    .into()
-            }
+            Builtin::Args => "ARGUMENTS.get().unwrap().clone()".into(),
             Builtin::ReadText => format!("input::read_text(&v{})", args[0]),
             Builtin::WriteText => format!("input::write_text(&v{},&v{})", args[0], args[1]),
             Builtin::Join => format!("input::join(&v{},&v{})", args[0], args[1]),

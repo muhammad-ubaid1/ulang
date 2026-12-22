@@ -192,3 +192,38 @@ and inspect the completed CI jobs for the same revision. The standard
 command exercises both compiler profiles and both native optimization
 modes. See [measurements](benchmarks.md) for the separate Linux timing
 command. Avoid running benchmarks alongside verification or other builds.
+
+## Integrity and guide suites
+
+The runner also invokes these scripts with the debug and release compilers.
+
+```sh
+python3 tests/integrity.py target/release/ulang
+python3 tests/guide.py target/release/ulang
+cargo test --locked replace::tests
+```
+
+Use `python` and the .exe suffix in PowerShell. Each Python suite has a
+600-second budget per compiler profile. It uses independent temporary
+directories and subprocess timeouts. The gallery checks six examples and
+11 cases against the interpreter and both standalone optimization levels.
+
+The integrity suite places distinct raw-byte and Unicode names side by side
+on Linux, compares all file bytes and rejects an invalid argument even
+after valid ones. Windows passes an unpaired surrogate to the process.
+Both exercise interpret, run, optimized run and both standalone builds.
+Linux limits only the interpreting or standalone child with RLIMIT_FSIZE
+and ignores SIGXFSZ in that child. The limit never applies to a compiler
+building an executable. Unix also covers symlinks and FIFOs. Windows checks
+device names and streams. Further checks cover permissions, hard links,
+concurrent writers, hostile environment encoding, NULs and output paths.
+
+The Rust tests inject partial writes, storage exhaustion, sync failure and
+publication failure with both missing and existing targets. They check exact
+contents and directory listings. The Linux size limit also exercises a real
+kernel write failure. Failure injection does not model power loss.
+
+GitHub Actions runs the standard and extended configurations on pushes to
+main on both systems. Pull requests run the standard suite and the nightly
+schedule runs the larger sample. Use `python3 verify.py --extended` to
+reproduce it on Linux.

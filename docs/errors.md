@@ -78,3 +78,11 @@ exits with status 3. These checks also apply to optimized builds.
 If a native build exits with 4, verify `rustc -V`, the host linker and
 write access to the output directory. See [installation](install.md).
 OS termination and resource exhaustion can prevent a normal exit.
+
+## Argument errors
+
+`ARG001 invalid Unicode program argument` has exit 2. It identifies a host
+argument that cannot form a ULang String, before any user code runs.
+Pass UTF-8 on Unix and valid UTF-16 on Windows. Check the process starting
+the program. Renaming a file may be necessary. A literal U+FFFD is valid
+and never used as a substitute. This message has no source span.

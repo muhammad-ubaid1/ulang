@@ -279,3 +279,28 @@ accept signed decimal digits in Int range or exactly true and false,
 and return "invalid Int" or "invalid Bool" on failure. String method
 `.split_whitespace()` returns a list of nonempty Unicode whitespace-separated
 words in source order.
+
+## Program arguments and file replacement
+
+Before user code starts, validate every program argument as Unicode. Omit
+the executable name. Invalid UTF-8 on Unix or an unpaired UTF-16 surrogate
+on Windows produces exactly `ARG001 invalid Unicode program argument` on
+stderr with exit 2 and no program output, even if main never calls args().
+An actual U+FFFD is valid data. There is no character substitution.
+The CLI performs this check before run can create a Rust export.
+
+`write_text(path, value)` returns `Ok(true)` after publishing a complete
+UTF-8 file. It uses an exclusive temporary file beside the destination,
+writes all bytes, flushes and synchronizes the file, closes it and renames
+it over the destination. No truncate or delete fallback is permitted.
+A failure before publication returns Err and leaves the original contents
+alone. This contract assumes a trusted parent directory and an ordinary
+local filesystem with atomic rename. The last successful rename wins.
+Concurrent writes are replacements, not read-modify-write transactions.
+Success does not promise survival of a power loss.
+
+The final component must be absent or a writable regular file. Reject
+directories, final symlinks (including dangling links) and special files.
+Parent links follow the host's rules. Replacing one hard link leaves
+other names and open readers on the old file. See [limits](limitations.md)
+for platform permissions, metadata and cleanup.

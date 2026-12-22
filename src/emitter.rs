@@ -11,6 +11,8 @@ pub fn emit(program: &Program, source: &Source) -> String {
     let mut rust = String::from(include_str!("runtime.rs"));
     rust.push_str("\nmod input {\n");
     rust.push_str(include_str!("input.rs"));
+    rust.push_str("\n}\nmod replace {\n");
+    rust.push_str(include_str!("replace.rs"));
     rust.push_str("\n}\n");
     writeln!(rust, "const FILE: &str = {:?};", source.name).unwrap();
     writeln!(rust, "const SOURCES:&[(usize,&str)]=&{:?};", source.units).unwrap();

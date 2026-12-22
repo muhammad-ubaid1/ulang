@@ -150,7 +150,7 @@ pub fn evaluate(
     id: usize,
     values: &[Value],
     locals: &mut [Value],
-    arguments: &[std::ffi::OsString],
+    arguments: &[String],
 ) -> Result<Value, Trap> {
     let node = &tree[id];
     let copy = |ids: &[usize]| ids.iter().map(|&i| values[i].clone()).collect::<Vec<_>>();
@@ -336,19 +336,12 @@ fn lookup(items: &[Value], key: &Value, map: bool) -> Option<usize> {
         .position(|v| if map { &v.seq()[0] == key } else { v == key })
 }
 
-fn input(op: Builtin, args: &[usize], values: &[Value], arguments: &[std::ffi::OsString]) -> Value {
+fn input(op: Builtin, args: &[usize], values: &[Value], arguments: &[String]) -> Value {
     use crate::input;
     use Builtin::*;
     let arg = || &values[args[0]];
     let result = match op {
-        Args => {
-            return Value::Seq(
-                arguments
-                    .iter()
-                    .map(|s| Value::Text(s.to_string_lossy().into_owned()))
-                    .collect(),
-            )
-        }
+        Args => return Value::Seq(arguments.iter().cloned().map(Value::Text).collect()),
         ReadText => input::read_text(arg().text()).map(Value::Text),
         WriteText => input::write_text(arg().text(), values[args[1]].text()).map(Value::Bool),
         Join => return Value::Text(input::join(arg().text(), values[args[1]].text())),

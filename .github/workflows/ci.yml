@@ -12,8 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        suite: ${{ fromJSON(github.event_name == 'schedule' && '["extended"]' || github.event_name == 'push' && github.ref == 'refs/heads/main' && '["standard","extended"]' || '["standard"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -21,4 +22,4 @@ jobs:
           python-version: '3.12'
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: rustup default stable
-      - run: python verify.py ${{ github.event_name == 'schedule' && '--extended' || '' }}
+      - run: python verify.py ${{ matrix.suite == 'extended' && '--extended' || '' }}

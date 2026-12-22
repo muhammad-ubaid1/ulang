@@ -93,13 +93,7 @@ pub fn format(path: &Path, check: bool) -> Result<i32, (i32, String)> {
         let target = path
             .canonicalize()
             .map_err(|e| (4, format!("cannot resolve source: {e}")))?;
-        let path = target.as_path();
-        let dir = path.parent().unwrap_or(Path::new("."));
-        let temp = crate::native::Temp::new(dir).map_err(|e| (4, e))?;
-        let file = temp.0.join("formatted.ulg");
-        fs::write(&file, data)
-            .and_then(|()| fs::set_permissions(&file, fs::metadata(path)?.permissions()))
-            .and_then(|()| fs::rename(file, path))
+        crate::replace::replace(&target, data.as_bytes())
             .map_err(|e| (4, format!("cannot format file: {e}")))?;
     }
     Ok(0)

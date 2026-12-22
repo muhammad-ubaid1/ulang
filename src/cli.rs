@@ -66,7 +66,7 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
     }
     if !matches!(mode, "check" | "interpret" | "build" | "run" | "test")
         || file.is_empty()
-        || file.to_string_lossy().starts_with("--")
+        || file.as_encoded_bytes().starts_with(b"--")
     {
         return Err(usage());
     }
@@ -81,7 +81,7 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
         let mut path = || {
             flags
                 .next()
-                .filter(|p| !p.is_empty() && !p.to_string_lossy().starts_with('-'))
+                .filter(|p| !p.is_empty() && !p.as_encoded_bytes().starts_with(b"-"))
                 .map(Path::new)
                 .ok_or_else(usage)
         };
@@ -112,6 +112,7 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
             "source, executable and Rust export must use different paths".into(),
         ));
     }
+    let input = crate::input::arguments(input.iter().cloned()).map_err(|e| (2, e.into()))?;
     let project = project::load(file, mode == "test")
         .map_err(|e| (1, if json { tooling::json(&e) } else { e.rendered }))?;
     if project.files.iter().any(|p| {
@@ -134,13 +135,13 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
     }
     match mode {
         "check" => Ok(0),
-        "interpret" => interpreter::interpret(&program, &source, input).map(|()| 0),
+        "interpret" => interpreter::interpret(&program, &source, &input).map(|()| 0),
         _ => native::compile(
             &emitter::emit(&program, &source),
             out.as_deref(),
             release,
             emit,
-            input,
+            &input,
         )
         .map_err(|e| (4, e)),
     }

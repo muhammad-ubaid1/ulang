@@ -15,6 +15,7 @@ mod native;
 mod numeric;
 mod parser;
 mod project;
+mod replace;
 mod resolver;
 mod source;
 mod span;

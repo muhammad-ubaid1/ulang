@@ -107,3 +107,17 @@ locations after the existing location and code prefix.
 - Run a deliberately broken compiler only from a disposable source copy
   with an isolated Cargo output directory. Requiring the specific oracle
   mismatch keeps toolchain failures from counting as successful detection.
+
+## Post-M6 integrity review
+
+- Validate arguments once at entry. The interpreter receives Strings and
+  generated programs store their checked vector in a OnceLock. Keep raw OS
+  values for compiler paths. A native path type would need new syntax and
+  library rules, so defer it.
+- Use write_all, flush, sync_all and same-directory rename. Temporary
+  space and sync latency buy failure isolation. Never unlink the destination
+  to work around a rename failure. Refuse links at the final component
+  except for the formatter's explicit resolution of its source. A successful
+  write replaces a directory entry, so other hard links stay on the old file.
+- Keep fault hooks private to the transaction. Tests pass closures directly.
+  Production builds have no environment switch for injected failures.

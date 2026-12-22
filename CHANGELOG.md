@@ -1,5 +1,18 @@
 # ULang changelog
 
+## Integrity fixes after M6 — unreleased
+
+- Rebuild existing programs to obtain both runtime fixes. Older standalone
+  binaries embed their original runtime.
+- Failed text writes previously could truncate a destination. Writes now
+  stage and synchronize a sibling before atomic replacement. Use a writable
+  regular file and directory. Resolve links explicitly and review
+  [metadata changes](docs/limitations.md#file-integrity-and-native-names).
+- Invalid OS arguments previously could select a different Unicode path.
+  All execution modes now reject them with ARG001 and exit 2 before main.
+- Formatting, Rust export and native builds respect read-only files.
+  Added six runnable examples and tests for data integrity.
+
 ## M6 release candidate — unreleased
 
 - Reduced full-list copies in native code for direct indexing by a literal

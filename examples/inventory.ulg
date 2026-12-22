@@ -1,0 +1,31 @@
+struct Item<T> {
+    label: T,
+    stock: Int
+}
+
+enum Change { Receive(Int), Sell(Int), Reset }
+
+fn update(stock: Int, action: Change) -> Option<Int> {
+    match action {
+        Receive(n) => return Some(stock + n),
+        Sell(n) => {
+            if n > stock {
+                return None
+            }
+            return Some(stock - n)
+        },
+        Reset => return Some(0),
+    }
+}
+
+fn main() {
+    var item = Item<String> { label: "pens", stock: 0 }
+    for action in [Receive(9), Sell(2), Sell(10)] {
+        match update(item.stock, action) {
+            Some(n) => item.stock = n,
+            None => print("insufficient stock"),
+        }
+    }
+    print(item.label)
+    print(item.stock)
+}

@@ -53,6 +53,8 @@ def main():
         run(sys.executable, "tests/m4.py", compiler, *sys.argv[1:], timeout=600)
         run(sys.executable, "tests/m5.py", compiler, *sys.argv[1:], timeout=600)
         run(sys.executable, "tests/m6.py", compiler, timeout=600)
+        run(sys.executable, "tests/integrity.py", compiler, timeout=600)
+        run(sys.executable, "tests/guide.py", compiler, timeout=600)
     run(sys.executable, "tests/fault_injection.py", timeout=900)
     hello = ROOT / "target" / ("hello" + SUFFIX)
     run(TOOL, "build", "examples/hello.ulg", "-o", hello)

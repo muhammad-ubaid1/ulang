@@ -78,7 +78,7 @@ struct Interpreter<'a, W> {
     program: &'a Program,
     source: &'a Source,
     output: W,
-    args: &'a [std::ffi::OsString],
+    args: &'a [String],
 }
 impl<W: Write> Interpreter<'_, W> {
     fn call(&mut self, id: usize, mut locals: Vec<Value>, depth: usize) -> Execution<Value> {
@@ -251,7 +251,7 @@ impl<W: Write> Interpreter<'_, W> {
     }
 }
 
-pub fn interpret(program: &Program, source: &Source, args: &[std::ffi::OsString]) -> Execution<()> {
+pub fn interpret(program: &Program, source: &Source, args: &[String]) -> Execution<()> {
     // Deep block nesting can multiply the host stack used by each ULang call.
     std::thread::scope(|scope| {
         let task = std::thread::Builder::new()

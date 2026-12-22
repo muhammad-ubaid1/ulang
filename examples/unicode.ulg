@@ -1,0 +1,13 @@
+fn main() {
+    let text = args().get(0).unwrap_or("Aπ😀")
+    print(text.scalar_count())
+    let data = text.bytes()
+    print(data.byte_len())
+    match decode_utf8(data) {
+        Ok(s) => print(s == text),
+        Err(e) => print(e),
+    }
+    for scalar in text {
+        print(scalar)
+    }
+}

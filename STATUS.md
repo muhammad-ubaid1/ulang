@@ -1,3 +1,13 @@
+# ULang 0.1.0 — post-M6 integrity review
+
+The baseline at `9c834ee` failed 13 integrity subcases per compiler profile
+on Cloud Debian 13. The Linux four-byte limit changed `old` to `repl`
+and an invalid argument redirected a successful save to a different file.
+The focused repairs passed 11 integrity groups and six gallery programs
+with both compiler profiles. Full standard, extended and fresh checkout
+verification is in progress. The record below describes the earlier M6
+revision only.
+
 # ULang 0.1.0 — M6 release candidate complete
 
 ## Scope

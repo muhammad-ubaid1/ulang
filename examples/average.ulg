@@ -1,0 +1,25 @@
+// One signed integer per line. EOF finishes the sample.
+fn average() -> Result<Float, String> {
+    var total = 0.0
+    var count = 0
+    while true {
+        match read_int()? {
+            Some(n) => {
+                total = total + Float(n)
+                count = count + 1
+            },
+            None => break,
+        }
+    }
+    if count == 0 {
+        return Err("no samples")
+    }
+    return Ok(total / Float(count))
+}
+
+fn main() {
+    match average() {
+        Ok(mean) => print(mean),
+        Err(reason) => print(reason),
+    }
+}

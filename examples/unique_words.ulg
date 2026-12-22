@@ -1,0 +1,11 @@
+// Preserve the order of first occurrence across arguments.
+fn main() {
+    var seen = Set<String>()
+    for phrase in args() {
+        for word in phrase.split_whitespace() {
+            if seen.insert(word) {
+                print(word)
+            }
+        }
+    }
+}

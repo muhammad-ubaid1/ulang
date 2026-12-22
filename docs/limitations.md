@@ -72,3 +72,30 @@
   not predict behavior on Windows or other hardware.
 - See [STATUS.md](../STATUS.md) for actual platform coverage. Shared frontend bugs can
   affect both engines. Generated tests sample a bounded input space.
+
+## File integrity and native names
+
+- File replacement assumes stable, trusted parent directories, local rename
+  semantics and adequate free space for a second copy. Concurrent writers
+  can overwrite one another. An open handle on Windows can prevent rename.
+  Readers that already opened the previous file can keep reading it.
+  No locks, compare-and-swap, directory synchronization or recovery journal
+  are provided. File sync cannot guarantee directory durability after power
+  loss. Network filesystems can report ambiguous results.
+- A temporary sibling is created exclusively. Failed operations try to
+  remove it. A crash, access change or cleanup failure may leave a
+  `.ulang-write-*` file. Do not use untrusted shared directories. A
+  concurrent change of a parent, link or permissions can race path checks.
+- On Unix new text files start with mode 0600 subject to umask. An existing
+  file's ordinary rwx bits are copied, omitting special bits. Ownership,
+  group, ACLs, extended attributes, alternate streams, timestamps and file
+  identity are not preserved. The new file can inherit directory security
+  settings. Replacing one hard link detaches that name. Other links still
+  refer to the old contents. Avoid replacement if metadata or link identity
+  is important. Use external backup and access controls for sensitive data.
+- On Windows the read-only attribute is respected. Writes reject final
+  reparse points, device names, alternate stream syntax and ambiguous
+  components ending in dots or spaces. Use regular disk paths. Program
+  arguments must be representable as Unicode. A lossless native Path or
+  OsString type is deferred. Source path diagnostics may use replacement
+  characters for display. No displayed name is used as a runtime argument.

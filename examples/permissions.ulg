@@ -1,0 +1,20 @@
+// Store independent settings in the low bits of an unsigned byte.
+const READ = 1u8
+const WRITE = 2u8
+
+fn enabled(mask: u8, flag: u8) -> Bool {
+    return bit_and(mask, flag) != 0u8
+}
+
+fn main() {
+    var mask = bit_or(READ, WRITE)
+    print(enabled(mask, READ))
+    mask = bit_and(mask, bit_not(WRITE))
+    print(enabled(mask, WRITE))
+    print(shl(mask, 3))
+}
+
+fn test_flags() {
+    assert(enabled(READ, READ))
+    assert(!enabled(READ, WRITE))
+}

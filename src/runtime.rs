@@ -48,7 +48,15 @@ fn enter(depth: usize, line: usize, column: usize) -> usize {
     depth + 1
 }
 
+static ARGUMENTS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+
 fn start(entry: fn()) {
+    ARGUMENTS.get_or_init(|| {
+        input::arguments(std::env::args_os().skip(1)).unwrap_or_else(|message| {
+            eprintln!("{message}");
+            std::process::exit(2)
+        })
+    });
     let task = std::thread::Builder::new()
         .stack_size(32 * 1024 * 1024)
         .spawn(entry);

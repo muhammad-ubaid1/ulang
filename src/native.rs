@@ -49,8 +49,12 @@ pub fn compile(
     out: Option<&Path>,
     release: bool,
     emit: Option<&Path>,
-    args: &[std::ffi::OsString],
+    args: &[String],
 ) -> Result<i32, String> {
+    for path in out.into_iter().chain(emit) {
+        crate::replace::destination(path)
+            .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    }
     let root = out
         .map(parent)
         .map(Path::to_owned)
@@ -77,10 +81,8 @@ pub fn compile(
         return Err(format!("{hint} ({})", result.status));
     }
     if let Some(path) = emit {
-        let staging = Temp::new(parent(path))?;
-        let file = staging.0.join("debug.rs");
-        fs::write(&file, rust).map_err(|e| format!("cannot stage Rust export: {e}"))?;
-        publish(&file, path)?;
+        crate::replace::replace(path, rust.as_bytes())
+            .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
     }
     if let Some(path) = out {
         publish(&bin, path)?;

@@ -1,0 +1,21 @@
+// Replaces the chosen file. Use a scratch path when learning.
+fn save(path: String, note: String) -> Result<String, String> {
+    let written = write_text(path, note + "\n")?
+    assert(written)
+    return read_text(path)
+}
+
+fn main() {
+    let a = args()
+    if a.len() != 2 {
+        print("usage: save_note PATH TEXT")
+        return
+    }
+    match save(a[0], a[1]) {
+        Ok(text) => {
+            print("saved bytes")
+            print(text.byte_len())
+        },
+        Err(message) => print(message),
+    }
+}
