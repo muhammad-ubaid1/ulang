@@ -591,7 +591,7 @@ impl Checker<'_> {
                     Action::Assign(name)
                 }
                 Action::Print => {
-                    if !matches!(ty, Type::Int | Type::Number(_)| Type::Bool | Type::Text) {
+                    if !matches!(ty, Type::Int | Type::Number(_) | Type::Bool | Type::Text) {
                         return Err(Error::at(
                             location,
                             "E204",
@@ -744,7 +744,8 @@ pub fn constant(nodes: Vec<ast::Node<&str>>, ty: Option<Type>) -> Result<Expr<&s
     for node in nodes {
         let expr = match node.expr {
             Expr::Int(n) => Expr::Int(n),
-            Expr::Fixed(v,t)=>Expr::Fixed(v,t),Expr::Float(v)=>Expr::Float(v),
+            Expr::Fixed(v, t) => Expr::Fixed(v, t),
+            Expr::Float(v) => Expr::Float(v),
             Expr::Bool(b) => Expr::Bool(b),
             Expr::Text(s) => Expr::Text(s),
             Expr::Neg(i) => Expr::Neg(i),

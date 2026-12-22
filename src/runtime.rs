@@ -34,7 +34,7 @@ fn checked<T>(value: Option<T>, line: usize, column: usize) -> T {
     }
 }
 
-fn divisor<T:Default+PartialEq>(value: T, line: usize, column: usize) -> T {
+fn divisor<T: Default + PartialEq>(value: T, line: usize, column: usize) -> T {
     if value == T::default() {
         trap(line, column, "R002 zero divisor");
     }
@@ -189,10 +189,12 @@ fn set_remove<T: PartialEq>(items: &mut Vec<T>, value: &T) -> bool {
     }
 }
 
-fn shift(count:i64,bits:u32,line:usize,col:usize)->u32{
-    if count<0||count>=i64::from(bits){trap(line,col,"R009 invalid shift count")}
+fn shift(count: i64, bits: u32, line: usize, col: usize) -> u32 {
+    if count < 0 || count >= i64::from(bits) {
+        trap(line, col, "R009 invalid shift count")
+    }
     count as u32
 }
-fn converted<T>(value:Option<T>,line:usize,col:usize)->T{
-    value.unwrap_or_else(||trap(line,col,"R008 conversion out of range"))
+fn converted<T>(value: Option<T>, line: usize, col: usize) -> T {
+    value.unwrap_or_else(|| trap(line, col, "R008 conversion out of range"))
 }

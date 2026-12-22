@@ -131,11 +131,20 @@ fn expression(rust: &mut String, source: &Source, tree: &[TypedNode]) {
             writeln!(rust, "v{b} }};").unwrap();
         } else {
             let expr = match node.expr {
-                Expr::Fixed(n,t)=>format!("{n}{}",t.rust()),
-                Expr::Float(n)=>format!("f64::from_bits({n}u64)"),
-                Expr::Neg(a) if node.ty==Type::Number(crate::numeric::Number::Float)=>format!("-v{a}"),
-                Expr::Bin(op,a,b) if node.ty==Type::Number(crate::numeric::Number::Float)=>{
-                    let symbol=match op{Binary::Add=>"+",Binary::Sub=>"-",Binary::Mul=>"*",Binary::Div=>"/",Binary::Rem=>"%",_=>unreachable!("float arithmetic")};
+                Expr::Fixed(n, t) => format!("{n}{}", t.rust()),
+                Expr::Float(n) => format!("f64::from_bits({n}u64)"),
+                Expr::Neg(a) if node.ty == Type::Number(crate::numeric::Number::Float) => {
+                    format!("-v{a}")
+                }
+                Expr::Bin(op, a, b) if node.ty == Type::Number(crate::numeric::Number::Float) => {
+                    let symbol = match op {
+                        Binary::Add => "+",
+                        Binary::Sub => "-",
+                        Binary::Mul => "*",
+                        Binary::Div => "/",
+                        Binary::Rem => "%",
+                        _ => unreachable!("float arithmetic"),
+                    };
                     format!("v{a}{symbol}v{b}")
                 }
                 Expr::Int(n) => format!("{n}i64"),

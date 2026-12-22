@@ -152,7 +152,7 @@ pub fn builtin(op: Builtin, args: &[usize], tree: &[TypedNode], span: Span) -> R
     let outcome = |t| Outcome(Box::new(t), Box::new(Text));
     let list = || List(Box::new(Int));
     let (params, ty) = match op {
-        Numeric(op)=>return op.check(args,tree,span),
+        Numeric(op) => return op.check(args, tree, span),
         ReadLine => (vec![], outcome(Optional(Box::new(Text)))),
         ReadInt => (vec![], outcome(Optional(Box::new(Int)))),
         ReadBool => (vec![], outcome(Optional(Box::new(Bool)))),

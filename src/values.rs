@@ -8,7 +8,7 @@ use crate::{
 pub enum Value {
     Unit,
     Int(i64),
-    Fixed(i128,crate::numeric::Number),
+    Fixed(i128, crate::numeric::Number),
     Float(f64),
     Bool(bool),
     Text(String),
@@ -18,7 +18,9 @@ pub enum Value {
 }
 #[derive(Debug, PartialEq, Eq)]
 pub enum Trap {
-    Assertion,Conversion,Shift,
+    Assertion,
+    Conversion,
+    Shift,
     Overflow,
     Zero,
     Depth,
@@ -156,7 +158,7 @@ pub fn evaluate(
         Expr::Construct(tag, value) => {
             Value::Tagged(*tag, value.map(|i| Box::new(values[i].clone())))
         }
-        Expr::Builtin(Builtin::Numeric(op),args)=>crate::numeric::eval(*op,args,values)?,
+        Expr::Builtin(Builtin::Numeric(op), args) => crate::numeric::eval(*op, args, values)?,
         Expr::Builtin(Builtin::Assert, args) => {
             if values[args[0]] != Value::Bool(true) {
                 return Err(Trap::Assertion);
@@ -368,7 +370,7 @@ fn input(op: Builtin, args: &[usize], values: &[Value], arguments: &[std::ffi::O
                     .map_or(-1, |i| i as i64),
             )
         }
-        Numeric(_)|Assert | Abs => unreachable!("trapping primitives"),
+        Numeric(_) | Assert | Abs => unreachable!("trapping primitives"),
         ReadLine | ReadInt | ReadBool => input::read_line().and_then(|line| {
             line.map(|s| match op {
                 ReadInt => input::parse_int(&s).map(Value::Int),

@@ -9,20 +9,21 @@ use crate::{
 };
 
 fn builtin_type(name: &str) -> bool {
-    crate::numeric::Number::parse(name).is_some()||matches!(
-        name,
-        "Int"
-            | "Bool"
-            | "Unit"
-            | "Bytes"
-            | "String"
-            | "List"
-            | "Range"
-            | "Option"
-            | "Result"
-            | "Map"
-            | "Set"
-    )
+    crate::numeric::Number::parse(name).is_some()
+        || matches!(
+            name,
+            "Int"
+                | "Bool"
+                | "Unit"
+                | "Bytes"
+                | "String"
+                | "List"
+                | "Range"
+                | "Option"
+                | "Result"
+                | "Map"
+                | "Set"
+        )
 }
 #[cfg(test)]
 pub fn parse(tokens: Vec<Token<'_>>) -> Result<Program<&str>> {
@@ -99,7 +100,9 @@ impl<'s> Parser<'s> {
             return Err(self.error("E102", "type nesting limit reached"));
         }
         self.lines();
-        let ty = if let Some(t)=crate::numeric::Number::parse(self.peek().text){self.cursor+=1;t.ty()
+        let ty = if let Some(t) = crate::numeric::Number::parse(self.peek().text) {
+            self.cursor += 1;
+            t.ty()
         } else if self.word("Bool") {
             Type::Bool
         } else if self.word("String") {
@@ -717,10 +720,18 @@ impl<'s> Parser<'s> {
                 self.cursor += 1;
                 self.lines();
                 let next = self.peek();
-                if next.kind==Kind::Fixed && fixed_literal(next,true).is_ok_and(|(_,t,n)| t.signed()&&n==t.bounds().0){
-                    self.cursor+=1;
-                    self.push(fixed_literal(next,true)?.0,Span::new(token.span.start,next.span.end))
-                }else if next.kind == Kind::Integer && magnitude(next) == Some(i64::MIN.unsigned_abs()) {
+                if next.kind == Kind::Fixed
+                    && fixed_literal(next, true)
+                        .is_ok_and(|(_, t, n)| t.signed() && n == t.bounds().0)
+                {
+                    self.cursor += 1;
+                    self.push(
+                        fixed_literal(next, true)?.0,
+                        Span::new(token.span.start, next.span.end),
+                    )
+                } else if next.kind == Kind::Integer
+                    && magnitude(next) == Some(i64::MIN.unsigned_abs())
+                {
                     self.cursor += 1;
                     self.push(
                         Expr::Int(i64::MIN),
@@ -754,11 +765,20 @@ impl<'s> Parser<'s> {
                 };
                 self.push(expr, token.span)
             }
-            Kind::Fixed=>{self.cursor+=1;self.push(fixed_literal(token,false)?.0,token.span)}
-            Kind::Float=>{
-                self.cursor+=1;
-                let f=token.text.replace('_',"").parse::<f64>().ok().filter(|x|x.is_finite()).ok_or_else(||Error::at(token.span,"E103","Float literal out of range"))?;
-                self.push(Expr::Float(f.to_bits()),token.span)
+            Kind::Fixed => {
+                self.cursor += 1;
+                self.push(fixed_literal(token, false)?.0, token.span)
+            }
+            Kind::Float => {
+                self.cursor += 1;
+                let f = token
+                    .text
+                    .replace('_', "")
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|x| x.is_finite())
+                    .ok_or_else(|| Error::at(token.span, "E103", "Float literal out of range"))?;
+                self.push(Expr::Float(f.to_bits()), token.span)
             }
             Kind::Integer => {
                 let value = magnitude(token)
@@ -848,12 +868,29 @@ impl<'s> Parser<'s> {
         Ok(left)
     }
 }
-fn fixed_literal(token:Token<'_>,negative:bool)->Result<(Expr<&'_ str>,crate::numeric::Number,i128)>{
-    let i=token.text.find(['i','u']).unwrap();
-    let t=crate::numeric::Number::parse(&token.text[i..]).unwrap();
-    let (lo,hi)=t.bounds();
-    let n=token.text[..i].replace('_',"").parse::<i128>().ok().map(|n|if negative{-n}else{n}).filter(|n|(lo..=hi).contains(n)).ok_or_else(||Error::at(token.span,"E103","integer outside declared width"))?;
-    Ok((if t==crate::numeric::Number::I64{Expr::Int(n as i64)}else{Expr::Fixed(n,t)},t,n))
+fn fixed_literal(
+    token: Token<'_>,
+    negative: bool,
+) -> Result<(Expr<&'_ str>, crate::numeric::Number, i128)> {
+    let i = token.text.find(['i', 'u']).unwrap();
+    let t = crate::numeric::Number::parse(&token.text[i..]).unwrap();
+    let (lo, hi) = t.bounds();
+    let n = token.text[..i]
+        .replace('_', "")
+        .parse::<i128>()
+        .ok()
+        .map(|n| if negative { -n } else { n })
+        .filter(|n| (lo..=hi).contains(n))
+        .ok_or_else(|| Error::at(token.span, "E103", "integer outside declared width"))?;
+    Ok((
+        if t == crate::numeric::Number::I64 {
+            Expr::Int(n as i64)
+        } else {
+            Expr::Fixed(n, t)
+        },
+        t,
+        n,
+    ))
 }
 fn magnitude(token: Token<'_>) -> Option<u64> {
     token.text.replace('_', "").parse().ok()

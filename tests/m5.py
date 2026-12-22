@@ -169,6 +169,51 @@ class Projects(unittest.TestCase):
                 self.assertEqual(r[:2],(3,b""),r)
                 self.assertIn(code.encode(),r[2])
 
+    def test_namespaces(self):
+        self.write("main.ulg","import a\nimport b\nfn main(){print(a.f()+b.f()+a.K)}")
+        self.write("a.ulg","pub const K:Int=10\npub fn f()->Int{return local()}\nfn local()->Int{return K}")
+        self.write("b.ulg","pub fn f()->Int{return local()}\nfn local()->Int{return 2}")
+        self.engines("main.ulg","22\n")
+        self.write("main.ulg","import a\nfn helper()->Int{return 0}\nfn main(){print(a.f())}")
+        self.write("a.ulg","pub fn f()->Int{return helper()}")
+        self.invalid("main.ulg")
+
+    def test_const_shadowing(self):
+        for source in ["fn main(){let n=1;const n=2;print(n)}",
+                       "const n=1\nfn main(){let n=2;print(n)}",
+                       "fn main(){const n=1;let n=2;print(n)}"]:
+            self.write("bad.ulg",source)
+            self.invalid("bad.ulg")
+
+    def test_more_numbers(self):
+        self.write("n.ulg","""const FULL:u64 = 18446744073709551615u64
+        const RATE:Float = 1.25 * 2.0
+        fn main(){
+            print(wrapping_mul(FULL,FULL))
+            print(wrapping_sub(0u32,1u32))
+            print(bit_xor(7u16,3u16))
+            print(bit_or(1i32,2i32))
+            print(shr(-4i8,1))
+            print(RATE)
+            print(-7i16/3i16);print(-7i16%3i16)
+            print(0.0 == -0.0)
+            print(to_string_test())
+        }
+        fn to_string_test()->Bool {
+            match to_u64(18446744073709551616.0) {
+                Ok(n)=>return false, Err(e)=>return true
+            }
+        }""")
+        self.engines("n.ulg","1\n4294967295\n4\n3\n-2\n2.5\n-2\n-1\ntrue\ntrue\n")
+
+    def test_module_trap(self):
+        self.write("a.ulg","pub fn fail(){\r\n    print(1/0)\r\n}")
+        self.write("main.ulg","import a\nfn main(){a.fail()}")
+        for mode in ["interpret","run"]:
+            code,out,err=self.invoke(TOOL,mode,"main.ulg")
+            self.assertEqual((code,out),(3,b""),err)
+            self.assertTrue(err.endswith(b"a.ulg:2:12 R002 zero divisor\n"),err)
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(Projects)

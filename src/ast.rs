@@ -54,7 +54,7 @@ impl Binary {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expr<Name> {
     Int(i64),
-    Fixed(i128,crate::numeric::Number),
+    Fixed(i128, crate::numeric::Number),
     Float(u64),
     Bool(bool),
     Read(Name),
