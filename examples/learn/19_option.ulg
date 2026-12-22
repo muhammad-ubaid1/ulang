@@ -1,0 +1,12 @@
+fn show_color(colors: List<String>, index: Int) {
+    match colors.get(index) {
+        Some(color) => print(color),
+        None => print("no color"),
+    }
+}
+
+fn main() {
+    let colors = ["red", "blue"]
+    show_color(colors, 1)
+    show_color(colors, 2)
+}

@@ -1,0 +1,9 @@
+fn main() {
+    var seen = Set<String>()
+    for color in ["red", "blue", "red", "green", "blue"] {
+        if seen.insert(color) {
+            print(color)
+        }
+    }
+    print(seen.len())
+}

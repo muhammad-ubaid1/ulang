@@ -1,0 +1,10 @@
+fn main() {
+    let player = "Ada"
+    var score: Int = 3
+    let active = true
+    print(player)
+    print(score)
+    score = score + 2
+    print(score)
+    print(active)
+}

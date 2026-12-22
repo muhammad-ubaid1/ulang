@@ -1,0 +1,7 @@
+fn main() {
+    let seats = 2
+    let sold_out = seats == 0
+    print(seats > 0)
+    print(sold_out)
+    print(!sold_out && seats >= 2)
+}

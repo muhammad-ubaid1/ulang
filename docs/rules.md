@@ -82,3 +82,6 @@ rejection before execution.
 | ARG-01 | Post-M6 | Program arguments | valid U+FFFD | invalid first or later argument before side effects | integrity.py | Verified | Verified |
 | OUTPUT-01 | Post-M6 | Tool behavior | format a link target | read-only source, export and binary | integrity.py, m5.py | CLI only | CLI only |
 | DOC-03 | Post-M6 | [Handbook](handbook.md) | six gallery programs and basket project | invalid price, empty input, missing directory | guide.py | Verified on Linux | Verified on Linux |
+| DOC-04 | Post-M6 | [Lessons](tutorial.md) | 32 programs, 37 cases | EOF, invalid input, missing file, absent argument | lessons.py | Verified on Linux | Verified on Linux |
+| DOC-05 | Post-M6 | [Book](handbook.md) | 16 named listings with outputs | conversion failure, input endings, exact saved bytes | handbook.py | Verified on Linux | Verified on Linux |
+| DOC-06 | Post-M6 | [Ports](c-tutorial.md) | ten C11 and ULang pairs | empty file, bad data, missing input, range | porting.py | Verified on Linux | Verified on Linux |

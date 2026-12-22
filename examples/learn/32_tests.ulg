@@ -1,0 +1,19 @@
+fn delivery(subtotal: Int) -> Int {
+    if subtotal >= 1000 {
+        return 0
+    }
+    return 150
+}
+
+fn test_regular() {
+    assert(delivery(999) == 150)
+}
+
+fn test_boundary() {
+    assert(delivery(1000) == 0)
+    assert(delivery(1001) == 0)
+}
+
+fn main() {
+    print(delivery(750))
+}

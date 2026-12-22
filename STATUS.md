@@ -1,4 +1,57 @@
-# ULang 0.1.0 — post-M6 integrity and usability review
+# ULang 0.1.0 — learning materials and verification
+
+The [installation guide](docs/install.md), [32 lessons and basket project](docs/tutorial.md),
+[handbook](docs/handbook.md) and [C migration guide](docs/c-tutorial.md)
+cover the post-M6 language. This update changes documentation, examples
+and verification. Compiler behavior and the source-based release status are unchanged.
+
+## Learning materials checked on Cloud Linux
+
+On Debian 13 x86-64, ran `cargo fmt --all` and `sh verify.sh`. The first
+complete run included the course and ports. It passed 134 Rust tests and
+182 Python test groups across the debug and release profiles with 0 failures
+and 0 ignored or skipped tests. The arithmetic, generated input, gallery,
+basket, fault detection and standalone checks also passed. The separate
+handbook run below passed and is now part of the same verification command.
+See [testing](docs/testing.md#recheck-the-book-and-example-programs) for
+the profile and platform differences. The counts below are independent
+cases before repeating them across execution modes.
+
+| Material | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| 32 numbered lessons, per compiler profile | 37 | 0 | 0 |
+| Handbook programs, release compiler | 16 | 0 | 0 |
+| Ten ULang ports including six additional report inputs | 16 | 0 | 0 |
+| C11 programs with Linux cc | 10 | 0 | 0 |
+
+Each ULang case passed in the interpreter, an unoptimized binary and an
+optimized binary. A separate installation rehearsal used the following
+commands in a checkout with the prerequisite tools already installed.
+
+```sh
+cargo build --release --locked
+python3 tests/handbook.py target/release/ulang
+mkdir -p target/course
+./target/release/ulang build examples/learn/01_hello_world.ulg -o target/course/first --release
+./target/course/first
+cargo install --path . --locked --root target/course/try-ulang
+export PATH="$PWD/target/course/try-ulang/bin:$PATH"
+ulang --version
+```
+
+The binary printed `Hello, World!` and the installed command reported
+`ulang 0.1.0`. In a scratch directory the installed compiler checked,
+interpreted and ran a copy of lesson 01. A project created with `ulang new`
+passed `ulang check` and `ulang test` and printed `Hello, ULang!` with `ulang run`.
+
+See [Actions](https://github.com/muhammad-ubaid1/ulang/actions) for the
+Ubuntu and Windows jobs on each revision. CI uses configured toolchains.
+The remaining onboarding task is a clean-machine walkthrough including
+the interactive Windows installation steps.
+
+---
+
+# Previous review of post-M6 integrity and usability
 
 The [M6 record](https://github.com/muhammad-ubaid1/ulang/blob/9c834ee/STATUS.md)
 covers the original candidate. This revision keeps the same language syntax.

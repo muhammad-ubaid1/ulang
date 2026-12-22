@@ -1,0 +1,11 @@
+fn main() {
+    var counts: [Int; 3] = [0, 0, 0]
+    for rating in [2, 3, 2] {
+        let slot = rating - 1
+        counts[slot] = counts[slot] + 1
+    }
+    for count in counts {
+        print(count)
+    }
+    print(counts[2])
+}

@@ -3,7 +3,8 @@
 Run from the repository root with stable Rust, the host linker and Python
 3.9 or newer. Install the Rust components once with
 `rustup component add clippy rustfmt`. No crates or Python packages need
-downloading during verification.
+downloading during verification. On Linux the C comparisons require
+a C11 compiler available as `cc` (included with Debian's build-essential).
 
 | Platform | Full suite | Larger generated sample |
 |---|---|---|
@@ -35,6 +36,41 @@ On Windows use `python` and `target/release/ulang.exe` for the Python checks.
 Use `cargo test --locked --test acceptance` for only the new black-box tests.
 Run `cargo fmt --all` before committing changes to Rust modules.
 The standalone template uses `rustfmt --edition 2021 src/runtime.rs`.
+
+## Recheck the book and example programs
+
+Build the release compiler first with `cargo build --release --locked`.
+Run these from the repository root. On Windows substitute `python` for
+`python3` and append `.exe` to the compiler path.
+
+```sh
+python3 tests/lessons.py target/release/ulang
+python3 tests/handbook.py target/release/ulang
+python3 tests/porting.py target/release/ulang
+python3 tests/guide.py target/release/ulang
+```
+
+- [Lessons](tutorial.md) must have the same source as their numbered files
+  and display the independently specified answer. There are 32 programs
+  and 37 combinations of arguments, files and input, including malformed
+  input, EOF and missing files. Lesson 32 also runs through `ulang test`.
+- The [handbook](handbook.md) has 16 named programs. The runner matches
+  each displayed output, supplies the input form and checks the saved
+  note byte for byte.
+- The [C guide](c-tutorial.md) pairs ten C11 files with ten ULang files.
+  Linux compiles each C file with warnings as errors and tests its normal
+  case. Both platforms run all ULang ports and six additional cases for
+  the report program. Windows verification does not require compiling C.
+- The [gallery](../examples/README.md) runner checks six examples and
+  builds the final basket project from the tutorial. The earlier README
+  and C workshop checks remain in the M5 and M6 suites.
+
+The three new runners check source and formatting, then compare exit
+status, stdout and stderr in the interpreter and in both standalone modes.
+They use temporary directories and a 90-second timeout per command.
+The full suite runs lessons and gallery with debug and release compilers.
+It runs handbook and port comparisons with the release compiler. Keep
+answers independent of compiler output when editing a chapter.
 
 ## What the checks prove
 

@@ -1,9 +1,11 @@
 # ULang specification index
 
-Start with [installation](install.md), the [first project](tutorial.md)
-or the [tutorial for C programmers](c-tutorial.md). Use the
-[handbook](handbook.md) for method signatures, operations, examples and
-boundaries. The [example gallery](../examples/README.md) lists inputs
+Start with [installation](install.md), the [32 lessons and a project](tutorial.md)
+or the [ten C11 ports and migration workshop](c-tutorial.md). The
+[handbook](handbook.md) explains programming techniques and library behavior.
+Use the [operation index](handbook.md#operation-index) to look up a name,
+the [glossary](handbook.md#glossary) to learn a term and the
+[diagnostic workflow](handbook.md#diagnostic-workflow) to investigate errors. The [example gallery](../examples/README.md) lists inputs
 and outputs for every sample program.
 The language reference and project reference describe the implemented
 candidate. The [plan](../LANGUAGE_PLAN.md) also contains future work.

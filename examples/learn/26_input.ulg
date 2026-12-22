@@ -1,0 +1,16 @@
+fn sum_input() -> Result<Int, String> {
+    var total = 0
+    while true {
+        match read_int()? {
+            Some(n) => total = total + n,
+            None => return Ok(total),
+        }
+    }
+}
+
+fn main() {
+    match sum_input() {
+        Ok(total) => print(total),
+        Err(reason) => print(reason),
+    }
+}

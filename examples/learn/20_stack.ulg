@@ -1,0 +1,13 @@
+fn main() {
+    var history: List<String> = []
+    history.push("first")
+    history.push("second")
+    history.push("third")
+    while true {
+        match history.pop() {
+            Some(action) => print(action),
+            None => break,
+        }
+    }
+    print(history.is_empty())
+}

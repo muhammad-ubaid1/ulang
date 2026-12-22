@@ -1,0 +1,16 @@
+enum Event { Add(Int), Reset }
+
+fn apply(total: Int, event: Event) -> Int {
+    match event {
+        Add(n) => return total + n,
+        Reset => return 0,
+    }
+}
+
+fn main() {
+    var total = 0
+    for event in [Add(3), Add(2), Reset] {
+        total = apply(total, event)
+        print(total)
+    }
+}

@@ -1,0 +1,14 @@
+fn main() {
+    var prices = [10, 20, 30, 40]
+    var middle = prices[1..3]
+    middle[0] = 99
+    print(prices[1])
+    print(middle[0])
+    print(middle.len())
+    for price in prices {
+        if price == 20 {
+            prices.remove(0)
+        }
+    }
+    print(prices.len())
+}

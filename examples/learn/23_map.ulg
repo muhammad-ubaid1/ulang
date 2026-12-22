@@ -1,0 +1,11 @@
+fn main() {
+    var counts = Map<String, Int>()
+    for order in ["tea", "cake", "tea", "tea"] {
+        let previous = counts.get(order).unwrap_or(0)
+        counts.insert(order, previous + 1)
+    }
+    for entry in counts {
+        print(entry.0)
+        print(entry.1)
+    }
+}

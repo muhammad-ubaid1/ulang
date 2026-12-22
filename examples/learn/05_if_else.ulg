@@ -1,0 +1,11 @@
+fn main() {
+    var balance = 250
+    let price = 200
+    if balance >= price {
+        balance = balance - price
+        print("Ticket purchased")
+    } else {
+        print("Insufficient funds")
+    }
+    print(balance)
+}

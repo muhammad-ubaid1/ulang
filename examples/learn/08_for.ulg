@@ -1,0 +1,7 @@
+fn main() {
+    var total = 0
+    for n in 1..6 {
+        total = total + n
+        print(total)
+    }
+}

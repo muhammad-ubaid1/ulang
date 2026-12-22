@@ -1,0 +1,14 @@
+struct Player {
+    name: String,
+    score: Int
+}
+
+fn main() {
+    var player = Player { name: "Ada", score: 7 }
+    let original = player
+    player.score = player.score + 2
+    let scores = (original.score, player.score)
+    print(player.name)
+    print(scores.0)
+    print(scores.1)
+}

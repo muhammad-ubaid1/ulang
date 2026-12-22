@@ -1,0 +1,12 @@
+fn factorial(n: Int) -> Int {
+    assert(n >= 0)
+    if n == 0 {
+        return 1
+    }
+    return n * factorial(n - 1)
+}
+
+fn main() {
+    print(factorial(4))
+    print(factorial(0))
+}

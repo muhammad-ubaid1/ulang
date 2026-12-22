@@ -1,0 +1,22 @@
+struct Node {
+    name: String,
+    next: Option<Int>
+}
+
+fn main() {
+    let lin = Node { name: "Lin", next: Some(2) }
+    let ada = Node { name: "Ada", next: Some(0) }
+    let sam = Node { name: "Sam", next: None }
+    let nodes = [lin, ada, sam]
+    var cursor: Option<Int> = Some(1)
+    while true {
+        match cursor {
+            Some(i) => {
+                let node = nodes[i]
+                print(node.name)
+                cursor = node.next
+            },
+            None => break,
+        }
+    }
+}

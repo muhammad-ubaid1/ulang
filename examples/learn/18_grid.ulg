@@ -1,0 +1,10 @@
+fn main() {
+    let grid = [[1, 2, 3], [4, 5, 6]]
+    for row in grid {
+        var sum = 0
+        for cell in row {
+            sum = sum + cell
+        }
+        print(sum)
+    }
+}

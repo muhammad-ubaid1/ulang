@@ -1,0 +1,11 @@
+fn main() {
+    let paths = args()
+    if paths.len() != 1 {
+        print("supply one filename")
+        return
+    }
+    match read_text(paths[0]) {
+        Ok(text) => print(text.split_whitespace().len()),
+        Err(message) => print(message),
+    }
+}

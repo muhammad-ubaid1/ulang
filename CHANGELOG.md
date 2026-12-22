@@ -1,5 +1,14 @@
 # ULang changelog
 
+## Learning ULang — unreleased
+
+- Follow the [installation guide](docs/install.md) and work through
+  [32 lessons](docs/tutorial.md) with exercises, solutions and a module project.
+- Look up language rules and library operations in the [handbook](docs/handbook.md).
+  The [C guide](docs/c-tutorial.md) compares ten C11 programs with ULang ports.
+- The standard and extended suites now run the numbered examples, handbook
+  programs and ports. Linux verification requires a C11 compiler named `cc`.
+
 ## Integrity fixes after M6 — unreleased
 
 - Rebuild existing programs to obtain both runtime fixes. Older standalone

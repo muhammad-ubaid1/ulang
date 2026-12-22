@@ -1,10 +1,49 @@
 # Example gallery
 
-Run commands from the repository root after [installing ULang](../docs/install.md). Use `ulang interpret examples/hello.ulg` to try the interpreter and `ulang run examples/hello.ulg --release` for an optimized native program. Replace `ulang` with `./target/release/ulang` or `.\target\release\ulang.exe` when using a repository build.
+Run commands from the repository root after [installing ULang](../docs/install.md). Use `ulang interpret examples/learn/01_hello_world.ulg` to try the interpreter and `ulang run examples/hello.ulg --release` for an optimized native program. Replace `ulang` with `./target/release/ulang` or `.\target\release\ulang.exe` when using a repository build.
 
 Each comma in an output list below separates lines. Programs read no input unless indicated.
 
-## Start here
+## Numbered course examples
+
+These examples follow [the beginner course](../docs/tutorial.md). Each row links the full source and the corresponding lesson. Run from the repository root. For example, `ulang interpret examples/learn/01_hello_world.ulg` prints `Hello, World!`. Lesson 26 needs standard input, 27 takes names, and 28 uses [input.txt](learn/input.txt). Lesson 32 also supports the test command.
+
+| Program | Lesson |
+|---|---|
+| [01_hello_world.ulg](learn/01_hello_world.ulg) | [01 · Hello, World!](../docs/learn/01-first-program.md#01-hello-world) |
+| [02_variables.ulg](learn/02_variables.ulg) | [02 · Names, values and types](../docs/learn/01-first-program.md#02-names-values-and-types) |
+| [03_arithmetic.ulg](learn/03_arithmetic.ulg) | [03 · Calculate with integers](../docs/learn/01-first-program.md#03-calculate-with-integers) |
+| [04_booleans.ulg](learn/04_booleans.ulg) | [04 · Ask questions with Bool](../docs/learn/01-first-program.md#04-ask-questions-with-bool) |
+| [05_if_else.ulg](learn/05_if_else.ulg) | [05 · Choose between two actions](../docs/learn/02-control-flow.md#05-choose-between-two-actions) |
+| [06_else_if.ulg](learn/06_else_if.ulg) | [06 · Classify with several branches](../docs/learn/02-control-flow.md#06-classify-with-several-branches) |
+| [07_while.ulg](learn/07_while.ulg) | [07 · Repeat while a condition holds](../docs/learn/02-control-flow.md#07-repeat-while-a-condition-holds) |
+| [08_for.ulg](learn/08_for.ulg) | [08 · Visit a range with for](../docs/learn/02-control-flow.md#08-visit-a-range-with-for) |
+| [09_loop_control.ulg](learn/09_loop_control.ulg) | [09 · Skip and stop with continue and break](../docs/learn/02-control-flow.md#09-skip-and-stop-with-continue-and-break) |
+| [10_functions.ulg](learn/10_functions.ulg) | [10 · Define and call a function](../docs/learn/03-functions.md#10-define-and-call-a-function) |
+| [11_return.ulg](learn/11_return.ulg) | [11 · Return a value to the caller](../docs/learn/03-functions.md#11-return-a-value-to-the-caller) |
+| [12_factorial.ulg](learn/12_factorial.ulg) | [12 · Follow a recursive call](../docs/learn/03-functions.md#12-follow-a-recursive-call) |
+| [13_gcd.ulg](learn/13_gcd.ulg) | [13 · Choose between recursion and iteration](../docs/learn/03-functions.md#13-choose-between-recursion-and-iteration) |
+| [14_lists.ulg](learn/14_lists.ulg) | [14 · Build a list and total its entries](../docs/learn/04-data.md#14-build-a-list-and-total-its-entries) |
+| [15_arrays.ulg](learn/15_arrays.ulg) | [15 · Count into a fixed array](../docs/learn/04-data.md#15-count-into-a-fixed-array) |
+| [16_slices.ulg](learn/16_slices.ulg) | [16 · Copy a slice and change it](../docs/learn/04-data.md#16-copy-a-slice-and-change-it) |
+| [17_records.ulg](learn/17_records.ulg) | [17 · Give related values a shape](../docs/learn/04-data.md#17-give-related-values-a-shape) |
+| [18_grid.ulg](learn/18_grid.ulg) | [18 · Traverse a grid with nested loops](../docs/learn/04-data.md#18-traverse-a-grid-with-nested-loops) |
+| [19_option.ulg](learn/19_option.ulg) | [19 · Represent a missing value](../docs/learn/05-structures.md#19-represent-a-missing-value) |
+| [20_stack.ulg](learn/20_stack.ulg) | [20 · Implement a stack](../docs/learn/05-structures.md#20-implement-a-stack) |
+| [21_queue.ulg](learn/21_queue.ulg) | [21 · Serve requests in arrival order](../docs/learn/05-structures.md#21-serve-requests-in-arrival-order) |
+| [22_set.ulg](learn/22_set.ulg) | [22 · Keep only the first occurrence](../docs/learn/05-structures.md#22-keep-only-the-first-occurrence) |
+| [23_map.ulg](learn/23_map.ulg) | [23 · Count values by key](../docs/learn/05-structures.md#23-count-values-by-key) |
+| [24_unicode.ulg](learn/24_unicode.ulg) | [24 · Separate text from bytes](../docs/learn/06-io.md#24-separate-text-from-bytes) |
+| [25_result.ulg](learn/25_result.ulg) | [25 · Return an explanation when input is invalid](../docs/learn/06-io.md#25-return-an-explanation-when-input-is-invalid) |
+| [26_input.ulg](learn/26_input.ulg) | [26 · Read until the input ends](../docs/learn/06-io.md#26-read-until-the-input-ends) |
+| [27_arguments.ulg](learn/27_arguments.ulg) | [27 · Accept command-line arguments](../docs/learn/06-io.md#27-accept-command-line-arguments) |
+| [28_files.ulg](learn/28_files.ulg) | [28 · Read a file and recover from failure](../docs/learn/06-io.md#28-read-a-file-and-recover-from-failure) |
+| [29_enums.ulg](learn/29_enums.ulg) | [29 · Represent alternatives with an enum](../docs/learn/07-design.md#29-represent-alternatives-with-an-enum) |
+| [30_generics.ulg](learn/30_generics.ulg) | [30 · Reuse code across types](../docs/learn/07-design.md#30-reuse-code-across-types) |
+| [31_linked_list.ulg](learn/31_linked_list.ulg) | [31 · Link records with indices](../docs/learn/07-design.md#31-link-records-with-indices) |
+| [32_tests.ulg](learn/32_tests.ulg) | [32 · Write tests before changing a rule](../docs/learn/07-design.md#32-write-tests-before-changing-a-rule) |
+
+## More standalone examples
 
 | Source | Try it | Output |
 |---|---|---|

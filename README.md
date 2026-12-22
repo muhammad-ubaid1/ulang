@@ -8,9 +8,9 @@ Result, pattern matching, ordered maps and sets, and typed input. Use the
 interpreter to try a program or compile a standalone native executable for
 your host. Programs can import modules, read files and accept command-line arguments.
 
-[Install from source](docs/install.md) · [First project](docs/tutorial.md) ·
-[Handbook and library](docs/handbook.md) · [Examples](examples/README.md) ·
-[Tutorial for C programmers](docs/c-tutorial.md) ·
+[Install from source](docs/install.md) · [Learn ULang in 32 lessons](docs/tutorial.md) ·
+[Handbook and library](docs/handbook.md) · [Operation index](docs/handbook.md#operation-index) · [Examples](examples/README.md) ·
+[From C to ULang in ten ports](docs/c-tutorial.md) ·
 [Specification index](docs/index.md) · [Error catalogue](docs/errors.md)
 
 This is an unreleased candidate. The compiler reports `ulang 0.1.0`.
@@ -21,7 +21,36 @@ Use the Git revision to identify an exact build. See the
 rejects invalid Unicode arguments before execution and stages file writes
 before replacing their destination. Review the [file rules](docs/spec.md#program-arguments-and-file-replacement).
 
-Try [examples/hello.ulg](examples/hello.ulg).
+## Hello, World!
+
+Start with [lesson 01](docs/learn/01-first-program.md). Save this as
+`practice/hello.ulg` in a new practice folder, or open the
+[complete file](examples/learn/01_hello_world.ulg).
+
+```ulg
+fn main() {
+    print("Hello, World!")
+}
+```
+
+After [installing ULang](docs/install.md), run
+`ulang interpret examples/learn/01_hello_world.ulg` from the repository root.
+It prints `Hello, World!` and ends the line.
+
+| Learn in order | What you will do |
+|---|---|
+| [01–04 First steps](docs/learn/01-first-program.md) | Print a message, bind values and calculate |
+| [05–09 Decisions and loops](docs/learn/02-control-flow.md) | Write if, else, while, for, break and continue |
+| [10–13 Functions and recursion](docs/learn/03-functions.md) | Pass arguments, return results and trace calls |
+| [14–18 Data](docs/learn/04-data.md) | Work with lists, fixed arrays, slices, records, tuples and grids |
+| [19–23 Data structures](docs/learn/05-structures.md) | Handle missing entries, use stacks, queues, sets and maps |
+| [24–28 Input and output](docs/learn/06-io.md) | Process Unicode, errors, stdin, arguments and files |
+| [29–32 Program design](docs/learn/07-design.md) | Use enums, generic types, linked lists and tests |
+| [Final project](docs/tutorial.md#build-a-shopping-list-calculator) | Build and test a two-module calculator |
+
+## Arithmetic and comparisons
+
+The original [compiler smoke test](examples/hello.ulg) uses a different program.
 
 ```rust
 fn main() {
@@ -53,10 +82,10 @@ git clone https://github.com/muhammad-ubaid1/ulang.git
 cd ulang
 cargo build --release --locked
 ./target/release/ulang --version
-./target/release/ulang check examples/hello.ulg
-./target/release/ulang interpret examples/hello.ulg
-./target/release/ulang run examples/hello.ulg
-./target/release/ulang build examples/hello.ulg -o target/hello --release
+./target/release/ulang check examples/learn/01_hello_world.ulg
+./target/release/ulang interpret examples/learn/01_hello_world.ulg
+./target/release/ulang run examples/learn/01_hello_world.ulg
+./target/release/ulang build examples/learn/01_hello_world.ulg -o target/hello --release
 ./target/hello
 ```
 
@@ -67,16 +96,18 @@ git clone https://github.com/muhammad-ubaid1/ulang.git
 Set-Location ulang
 cargo build --release --locked
 .\target\release\ulang.exe --version
-.\target\release\ulang.exe check examples\hello.ulg
-.\target\release\ulang.exe interpret examples\hello.ulg
-.\target\release\ulang.exe run examples\hello.ulg
-.\target\release\ulang.exe build examples\hello.ulg -o target\hello.exe --release
+.\target\release\ulang.exe check examples\learn\01_hello_world.ulg
+.\target\release\ulang.exe interpret examples\learn\01_hello_world.ulg
+.\target\release\ulang.exe run examples\learn\01_hello_world.ulg
+.\target\release\ulang.exe build examples\learn\01_hello_world.ulg -o target\hello.exe --release
 .\target\hello.exe
 ```
 
 To put the compiler on your PATH, run `cargo install --path . --locked`
 from the checkout and ensure Cargo's bin directory is on PATH. Then try
 `ulang run examples/budget.ulg` or `ulang interpret examples/duration.ulg`.
+
+The interpreter, run command and saved binary each print `Hello, World!` once.
 
 ## Command reference
 
@@ -105,7 +136,7 @@ A built program needs only a compatible OS and runtime libraries.
 For example, copy `target/hello` to another compatible Linux x64 machine to
 run it without Cargo, rustc or ULang.
 
-## Writing your first program
+## Split seconds into minutes and seconds
 
 Save this as `time.ulg` and run `ulang run time.ulg`.
 

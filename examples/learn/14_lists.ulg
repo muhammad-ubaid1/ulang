@@ -1,0 +1,11 @@
+fn main() {
+    var samples = [12, 8]
+    samples.push(11)
+    print(samples.len())
+    print(samples[0])
+    var total = 0
+    for value in samples {
+        total = total + value
+    }
+    print(total)
+}

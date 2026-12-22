@@ -1,0 +1,9 @@
+fn cost(quantity: Int, price: Int) -> Int {
+    return quantity * price
+}
+
+fn main() {
+    let total = cost(4, 175)
+    print(total)
+    print(800 - total)
+}

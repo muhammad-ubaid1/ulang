@@ -1,0 +1,10 @@
+fn main() {
+    let names = args()
+    if names.is_empty() {
+        print("Hello, guest!")
+        return
+    }
+    for name in names {
+        print("Hello, " + name + "!")
+    }
+}

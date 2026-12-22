@@ -1,0 +1,14 @@
+struct Boxed<T> {
+    value: T
+}
+
+fn unpack<T>(item: Boxed<T>) -> T {
+    return item.value
+}
+
+fn main() {
+    let number = Boxed<Int> { value: 7 }
+    let message = Boxed<String> { value: "ready" }
+    print(unpack<Int>(number))
+    print(unpack<String>(message))
+}

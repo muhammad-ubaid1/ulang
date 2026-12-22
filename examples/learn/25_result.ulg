@@ -1,0 +1,16 @@
+fn pieces(text: String) -> Result<Int, String> {
+    let quantity = parse_int(text)?
+    if quantity < 0 {
+        return Err("negative quantity")
+    }
+    return Ok(quantity * 2)
+}
+
+fn main() {
+    for text in ["5", "five", "-2"] {
+        match pieces(text) {
+            Ok(n) => print(n),
+            Err(reason) => print(reason),
+        }
+    }
+}
