@@ -613,7 +613,12 @@ impl<'s> Parser<'s> {
         } else {
             return Err(self.error("E107", "expected statement or closing brace"));
         };
-        let span = Span::new(first.span.start, self.tokens[self.cursor - 1].span.end);
+        // A module-qualified name can have a different byte length after resolution.
+        let span = if matches!(action, Action::Assign(_)) {
+            first.span
+        } else {
+            Span::new(first.span.start, self.tokens[self.cursor - 1].span.end)
+        };
         Ok(Statement { action, tree, span })
     }
     fn arguments(&mut self, depth: u8) -> Result<Vec<Id>> {

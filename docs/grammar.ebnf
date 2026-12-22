@@ -31,7 +31,7 @@ comparison = sum [ ("==" | "!=" | "<" | ">" | "<=" | ">=") lines sum ] ;
 sum        = product { ("+" | "-") lines product } ;
 product    = atom { ("*" | "/" | "%") lines atom } ;
 atom       = ("-" | "!") lines atom | primary { "?" | "[" expression "]" | "." (integer | identifier [arguments]) } ;
-primary    = integer [ width | "." integer ] | "true" | "false" | qualified | call | string | bytes
+primary    = integer [ width | "." digit { digit } ] | "true" | "false" | qualified | call | string | bytes
            | "(" expression { "," expression } ")"
            | "[" [expression { "," expression } [","]] "]"
            | qualified [ types ] "{" lines field { "," lines field } [","] lines "}" ;

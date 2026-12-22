@@ -234,11 +234,10 @@ impl<'s> Scope<'_, 's> {
                     }
                 }
                 Action::Assign(name) => {
-                    let target = Span::new(span.start, span.start + name.len());
-                    let binding = self.lookup(name, target)?;
+                    let binding = self.lookup(name, span)?;
                     if !binding.mutable {
                         return Err(Error::at(
-                            target,
+                            span,
                             "E107",
                             "cannot assign to immutable binding: use var for mutable locals",
                         )

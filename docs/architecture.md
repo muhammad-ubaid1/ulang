@@ -6,7 +6,7 @@ and its generated programs forbid unsafe Rust.
 1. `main.rs` returns the exit code from `cli.rs`. CLI validation precedes
    file loading. `source.rs` reads at most the byte limit plus one, validates
    UTF-8 and indexes lines. `span.rs` defines byte ranges and display positions.
-2. `front.rs` runs a fixed pipeline. `lexer.rs` produces the token kinds in
+2. `project.rs` drives the frontend. `front.rs` provides a single-file test path. `lexer.rs` produces the token kinds in
    `token.rs` with borrowed spellings, newline tokens and an explicit EOF.
    `parser.rs` uses recursive descent for the program and statements and a
    Pratt loop for expressions. Binding power plus one on the right makes
@@ -108,3 +108,26 @@ logical result can itself control another shortcut.
    for reading lines, parsing primitives and validating UTF-8. The emitter
    embeds it in standalone binaries. Black-box tests provide independent
    expected results for these shared primitives.
+
+## Project compilation
+
+The loader parses the manifest subset, canonicalizes each package root
+and walks imports depth first. Active paths detect cycles. The completed
+path index shares diamond imports. Ordered maps keep dependency resolution
+deterministic. The loader collects export visibility and maps qualified
+tokens to module-specific identifiers inaccessible to source code. File
+offsets in the combined source translate back to original paths and lines
+in both compiler and runtime diagnostics. Build output paths are checked
+against every loaded source and manifest.
+
+The parser restricts constant initializers to scalar expressions. The
+type checker checks their operators and annotations. A restricted evaluator
+folds them before subsequent references, without running functions or I/O.
+The reference engine checks fixed-width bounds using wider intermediate
+integers. Native code uses Rust primitive types and checked methods.
+Float literals enter the IR as binary64 bits.
+
+`tooling.rs` handles scaffolding, formatting and JSON. The formatter
+lexes before and after indentation and rejects token changes. The test
+command selects entry-module functions in source order and interprets
+each with fresh state. The OS environment and filesystem are shared.

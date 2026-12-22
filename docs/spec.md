@@ -28,8 +28,8 @@ subsequent statements. Reject duplicate declarations, shadowing of active
 locals or parameters, self references and forward uses. A name may be reused
 after its block ends. Only var permits an update with `name = expression`.
 The type must stay the same. Assignment is a statement. Evaluate even unused
-bindings. `print(expression)` takes one Int, Bool or String. It writes decimal
-digits (with a leading minus for negative values), lowercase true/false
+bindings. `print(expression)` takes a number, Bool or String. It writes decimal
+integers, binary64 display text, lowercase true/false
 or the exact string, then LF. It has no expression form.
 
 ## Control flow
@@ -207,7 +207,7 @@ and access fields with `p.x`. Each field must be supplied exactly once,
 in any order. Initializers run in written order. Field types are explicit.
 Records use nominal typing. By-value cycles are illegal. A List can provide
 indirection for recursive records. Excessive runtime nesting traps with R006.
-Only Int, Bool and String are directly printable.
+Numbers, Bool and String are directly printable.
 
 ## Tagged values
 

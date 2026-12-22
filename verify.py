@@ -1,7 +1,8 @@
-"""Cross-platform M0–M4 verification. No network or third-party Python packages."""
+"""Cross-platform M0–M5 verification. No network or third-party Python packages."""
 from pathlib import Path
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -26,30 +27,15 @@ def tests(*flags):
         raise SystemExit("expected unit, acceptance, compiler, control flow and data suites with no ignored tests")
 
 
-def stage():
-    # Disposable GitHub Actions checkout for validation. Report rustfmt edits.
-    import json
-    import difflib
-    src = {p.as_posix():p.read_text(encoding="utf8") for p in Path("src").glob("*.rs")}
-    run("cargo","fmt","--all")
-    run("rustfmt","--edition","2021","src/runtime.rs")
-    for path,before in src.items():
-        after=Path(path).read_text(encoding="utf8")
-        if before==after:
-            continue
-        a,b=before.splitlines(True),after.splitlines(True)
-        changes=[[i,j,b[k:l]] for op,i,j,k,l in difflib.SequenceMatcher(None,a,b,autojunk=False).get_opcodes() if op!='equal']
-        encoded=json.dumps(changes,ensure_ascii=True,separators=(',',':'))
-        for n in range(0,len(encoded),2000):
-            print("RUSTFMT",path,encoded[n:n+2000],flush=True)
-    run("cargo","clippy","--workspace","--all-targets","--locked","--","-D","warnings")
-    run("cargo","build","--locked")
-    run(sys.executable,"tests/m5.py",ROOT/"target"/"debug"/("ulang"+SUFFIX),timeout=600)
-
 def main():
     if not __debug__ or os.environ.get("PYTHONOPTIMIZE"):
         raise SystemExit("enable Python assertions to run the original oracle")
     os.environ["CARGO_TARGET_DIR"] = str(ROOT / "target")
+    print(sys.version, sys.platform, flush=True)
+    run("rustc", "-Vv")
+    run("cargo", "-V")
+    if os.name != "nt" and shutil.which("cc"):
+        run("cc", "--version")
     run("cargo", "fmt", "--all", "--", "--check")
     run("rustfmt", "--edition", "2021", "--check", "src/runtime.rs")
     run("cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings")
@@ -65,6 +51,7 @@ def main():
         run(sys.executable, "tests/m2.py", compiler, *sys.argv[1:], timeout=300)
         run(sys.executable, "tests/m3.py", compiler, *sys.argv[1:], timeout=600)
         run(sys.executable, "tests/m4.py", compiler, *sys.argv[1:], timeout=600)
+        run(sys.executable, "tests/m5.py", compiler, *sys.argv[1:], timeout=600)
     hello = ROOT / "target" / ("hello" + SUFFIX)
     run(TOOL, "build", "examples/hello.ulg", "-o", hello)
     if run(hello, timeout=15) != b"14\ntrue\n":
@@ -72,5 +59,4 @@ def main():
 
 
 if __name__ == "__main__":
-    stage()
     main()
