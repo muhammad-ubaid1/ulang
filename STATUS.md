@@ -1,4 +1,4 @@
-# ULang 0.1.0 — M6 candidate
+# ULang 0.1.0 — M6 release candidate complete
 
 ## Scope
 
@@ -25,11 +25,95 @@ tagged or published.
 
 ## Verification
 
-Candidate validation is in progress. The Cloud Linux run has so far
-passed 65 Rust tests in each profile, the arithmetic oracle, property
-checks and all 80 debug compiler groups. The standalone fault check also
-passed. Release compiler integration tests and clean CI runs remain to
-be confirmed before marking M6 complete.
+The standard suite passed on Cloud Linux and in both fresh checkouts of
+[the candidate](https://github.com/muhammad-ubaid1/ulang/commit/f373afd189f38227a3d8b7cae5712576fd297aee).
+Both jobs in [GitHub Actions run 51112606311](https://github.com/muhammad-ubaid1/ulang/actions/runs/51112606311)
+ran `python verify.py`. All three environments used Rust and Cargo 1.100.1.
+
+| Environment | Host | Python | Toolchain |
+|---|---|---|---|
+| Cloud Debian 13 | x86-64 Linux | 3.12.14 | GCC 14.2.0 |
+| [Ubuntu 26.04](https://github.com/muhammad-ubaid1/ulang/actions/runs/51112606311/job/157836654538) | x86-64 Linux | 3.12.16 | GCC 15.2.0 |
+| [Windows 2025 VS 2026](https://github.com/muhammad-ubaid1/ulang/actions/runs/51112606311/job/157836655082) | x64 Windows | 3.12.10 | MSVC |
+
+| Standard suite per environment | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Debug Rust unit / acceptance / compiler / control flow / data | 45 + 13 + 4 + 1 + 2 | 0 | 0 |
+| Release Rust, same breakdown | 45 + 13 + 4 + 1 + 2 | 0 | 0 |
+| M2 groups, debug / release | 13 + 13 | 0 | 0 |
+| M3 groups, debug / release | 14 + 14 | 0 | 0 |
+| M4 groups, debug / release | 15 + 15 | 0 | 0 |
+| M5 groups, debug / release | 32 + 32 | 0 | 0 |
+| M6 groups, debug / release | 6 + 6 | 0 | 0 |
+| Arithmetic oracle | 128 | 0 | 0 |
+| Arithmetic trees / variants / traps | 160 + 160 + 7 | 0 | 0 |
+| Rejected mutations / byte inputs / parser fragments | 30 + 128 + 128 | 0 | 0 |
+| Fault detection / standalone hello | 1 + 1 | 0 | 0 |
+
+The 130 Rust tests and 160 Python groups include both compiler profiles.
+Within a group we count comparisons across the interpreter and debug and
+optimized native programs once. Unix symlink probes run on Linux only.
+The disposable control compiled a clean copy and then replaced native
+addition with subtraction. The interpreter still printed 14 and true,
+the faulty native program printed -10 and false, and the independent
+oracle failed at the native comparison as required.
+
+## Reproduction and demonstration
+
+Commands run at the repository root on Cloud Linux follow.
+
+```sh
+cargo fmt --all
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+sh verify.sh
+```
+
+The shell wrapper invokes `python3 verify.py`. The runner executes the
+following checks, using the platform executable suffix on Windows.
+
+```sh
+cargo fmt --all -- --check
+rustfmt --edition 2021 --check src/runtime.rs benchmarks/work.rs
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo test --workspace --release --locked
+cargo build --release --locked
+python3 tests/oracle.py target/release/ulang
+python3 tests/properties.py target/release/ulang
+for profile in debug release; do
+    for suite in m2 m3 m4 m5 m6; do
+        python3 "tests/$suite.py" "target/$profile/ulang"
+    done
+done
+python3 tests/fault_injection.py
+target/release/ulang build examples/hello.ulg -o target/hello
+target/hello
+```
+
+The final standalone binary exited successfully with this stdout.
+
+```text
+14
+true
+```
+
+Additional checks used larger arithmetic, rejection and collection samples
+on Cloud Linux with the release compiler. These separate runs include cases
+from the standard suite and are excluded from the totals above.
+
+```sh
+python3 tests/properties.py target/release/ulang --extended
+python3 tests/m3.py target/release/ulang --extended
+```
+
+| Additional Linux suite | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Trees / variants / traps, seed 72041 | 1,600 + 1,600 + 7 | 0 | 0 |
+| Mutations / byte inputs / parser fragments | 30 + 1,280 + 1,280 | 0 | 0 |
+| M3 groups, including 10 list batches with seed 30303 | 14 | 0 | 0 |
+
+The full nightly configuration was not run for this candidate.
 
 ## Performance and risk
 
@@ -38,3 +122,10 @@ down from 249.431 ms at `564e774` on the measured Linux VM. The driver
 verified output on every timed build and run. No Windows performance
 measurements are claimed. The interpreter, complex indices, nested copies
 and depth checks can remain expensive. See [limits](docs/limitations.md).
+
+## Next work
+
+M6 is the last milestone in the current plan. Before any distribution,
+select a revision and rerun the [extended checks](docs/testing.md) on
+both target hosts. Packaging, signing, tagging and publishing remain
+deferred until requested.
