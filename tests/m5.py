@@ -82,6 +82,93 @@ class Projects(unittest.TestCase):
             self.write("app/ULang.toml",'[package]\nname = "a"\nentry = "link.ulg"\n')
             self.reject("app")
 
+    def test_new_fmt_test(self):
+        self.ok("new","fresh project")
+        self.ok("test","fresh project",out="ok test_example\n")
+        self.assertNotEqual(self.invoke(TOOL,"new","fresh project")[0],0)
+        for nl in ["\n","\r\n"]:
+            raw=nl.join(["fn main(){","  // } comment",'print("{ // hi")   ',"}",""])
+            self.write("fmt.ulg",raw)
+            self.assertEqual(self.invoke(TOOL,"fmt","fmt.ulg","--check")[0],1)
+            self.ok("fmt","fmt.ulg")
+            self.ok("fmt","fmt.ulg","--check")
+            self.ok("fmt","fmt.ulg")
+            expected=nl.join(["fn main(){","    // } comment",'    print("{ // hi")',"}",""])
+            self.assertEqual((self.root/"fmt.ulg").read_bytes(),expected.encode())
+            self.ok("interpret","fmt.ulg",out="{ // hi\n")
+        self.write("suite.ulg","fn test_bad(){assert(false)}")
+        self.assertEqual(self.invoke(TOOL,"test","suite.ulg"),(3,b"",b"suite.ulg:1:15 R007 assertion failed\n"))
+        self.write("suite.ulg","fn main(){print(1)}")
+        self.assertEqual(self.invoke(TOOL,"test","suite.ulg")[:2],(1,b""))
+
+    def invalid(self,name):
+        code,out,err=self.invoke(TOOL,"check",name,"--json")
+        self.assertEqual((code,out),(1,b""),err)
+        self.assertRegex(json.loads(err)["code"],r"^E\d{3}$")
+
+    def test_constants(self):
+        self.write("app.ulg","const K:Int=2+3*4\nfn main(){const C=K+1;print(C)}")
+        self.engines("app.ulg","15\n")
+        for value in ["1/0","9223372036854775807+1","read_int()","missing","true+1"]:
+            self.write("bad.ulg",f"const A={value}\nfn main(){{}}")
+            self.invalid("bad.ulg")
+
+    def test_library(self):
+        self.write("app.ulg",'''fn main(){
+            let file=path_join(".", "new file.txt")
+            match write_text(file,"π"){Ok(done)=>print(done),Err(e)=>print(e)}
+            print(exists(file))
+            match read_text(file){Ok(s)=>print(s),Err(e)=>print(e)}
+            print(env("ULANG_NONEXISTENT_TEST_4673").is_none())
+            print(unix_time()>0);print(random(0))
+            let a=sorted([5,2,3,2])
+            print(a[0]);print(search(a,3));print(search(a,4));print(abs(-4))
+        }''')
+        self.engines("app.ulg","true\ntrue\nπ\ntrue\ntrue\n1442695040888963407\n2\n2\n-1\n4\n")
+
+    def test_widths(self):
+        src=["fn main(){"]
+        expected=[]
+        for sign in ["i","u"]:
+            for bits in [8,16,32,64]:
+                t=sign+str(bits)
+                low=-(1<<(bits-1)) if sign=="i" else 0
+                high=(1<<(bits-(sign=="i")))-1
+                src += [f"let v{t}:{t}={high}{t}", f"print(v{t})",
+                        f"print(wrapping_add(v{t},1{t}))", f"print({low}{t})",
+                        f"print(shr(v{t},1))"]
+                expected.extend([high,low,low,high>>1])
+        src+=["print(bit_and(7u8,3u8));print(bit_not(0i8));print(shl(1u16,15))","}"]
+        self.write("n.ulg","\n".join(src))
+        self.engines("n.ulg","".join(str(n)+"\n" for n in expected+[3,-1,32768]))
+
+    def test_float_cast(self):
+        self.write("n.ulg", """fn main(){
+            let f:Float=1.5
+            print(f*2.0);print(1.0/0.0);print(-0.0)
+            let nan=0.0/0.0
+            print(nan);print(nan==nan);print(nan<1.0)
+            print(sqrt(9.0));print(Int(-3.9));print(Float(4u8))
+            match to_u8(256){Ok(n)=>print(n),Err(e)=>print(e)}
+            match to_i16(255u8){Ok(n)=>print(n),Err(e)=>print(e)}
+            match to_int(nan){Ok(n)=>print(n),Err(e)=>print(e)}
+        }""")
+        self.engines("n.ulg","3\ninf\n-0\nNaN\nfalse\nfalse\n3\n-3\n4\nconversion out of range\n255\nconversion out of range\n")
+
+    def test_bad_numbers(self):
+        for expr in ["256u8","128i8","1i8+2","1u64+1i64","1.0+1","-1u8","1_i8","shl(1,2i8)"]:
+            self.write("n.ulg","fn main(){print("+expr+")}")
+            self.invalid("n.ulg")
+        for expr,code in [("127i8+1i8","R001"),("0u8-1u8","R001"),
+                          ("-128i8%-1i8","R001"),("1u32/0u32","R002"),
+                          ("shl(1u8,8)","R009"),("shr(1,-1)","R009"),("u8(-1)","R008")]:
+            self.write("n.ulg","fn main(){print("+expr+")}")
+            self.ok("check","n.ulg")
+            for mode in [["interpret"],["run"],["run","--release"]]:
+                r=self.invoke(TOOL,mode[0],"n.ulg",*mode[1:])
+                self.assertEqual(r[:2],(3,b""),r)
+                self.assertIn(code.encode(),r[2])
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(Projects)

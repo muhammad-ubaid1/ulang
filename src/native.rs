@@ -49,7 +49,7 @@ pub fn compile(
     out: Option<&Path>,
     release: bool,
     emit: Option<&Path>,
-    args:&[std::ffi::OsString],
+    args: &[std::ffi::OsString],
 ) -> Result<i32, String> {
     let root = out
         .map(parent)
@@ -86,7 +86,8 @@ pub fn compile(
         publish(&bin, path)?;
         Ok(0)
     } else {
-        let status = Command::new(&bin).args(args)
+        let status = Command::new(&bin)
+            .args(args)
             .status()
             .map_err(|e| format!("cannot execute native program: {e}"))?;
         match status.code() {

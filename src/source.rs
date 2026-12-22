@@ -7,7 +7,7 @@ pub struct Source {
     pub name: String,
     pub text: String,
     lines: Vec<usize>,
-    pub units: Vec<(usize,String)>,
+    pub units: Vec<(usize, String)>,
 }
 
 impl Source {
@@ -41,11 +41,19 @@ impl Source {
     pub fn new(name: String, text: String) -> Self {
         let mut lines = vec![0];
         lines.extend(text.match_indices('\n').map(|(i, _)| i + 1));
-        Self { units:vec![(1,name.clone())],name, text, lines }
+        Self {
+            units: vec![(1, name.clone())],
+            name,
+            text,
+            lines,
+        }
     }
-    pub fn combined(text:String,files:Vec<(usize,String)>)->Self{
-        let mut src=Self::new(files[0].1.clone(),text);
-        src.units=files.into_iter().map(|(offset,name)|(src.position(offset).line,name)).collect();
+    pub fn combined(text: String, files: Vec<(usize, String)>) -> Self {
+        let mut src = Self::new(files[0].1.clone(), text);
+        src.units = files
+            .into_iter()
+            .map(|(offset, name)| (src.position(offset).line, name))
+            .collect();
         src
     }
     pub fn slice(&self, span: Span) -> &str {
@@ -58,8 +66,9 @@ impl Source {
     }
     pub fn location(&self, offset: usize) -> String {
         let Position { line, column } = self.position(offset);
-        let (start,name)=&self.units[self.units.partition_point(|(start,_)|*start<=line)-1];
-        format!("{name}:{}:{column}",line-start+1)
+        let (start, name) =
+            &self.units[self.units.partition_point(|(start, _)| *start <= line) - 1];
+        format!("{name}:{}:{column}", line - start + 1)
     }
     pub fn line(&self, line: usize) -> &str {
         let end = self.lines.get(line).copied().unwrap_or(self.text.len());

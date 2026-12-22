@@ -736,23 +736,41 @@ impl Checker<'_> {
 }
 
 // Only literal and pure operator nodes can reach constant evaluation.
-pub fn constant(nodes:Vec<ast::Node<&str>>,ty:Option<Type>)->Result<Expr<&str>>{
-    let mut pure=Vec::new();
-    for node in nodes{
-        let expr=match node.expr{
-            Expr::Int(n)=>Expr::Int(n),
-            Expr::Bool(b)=>Expr::Bool(b),
-            Expr::Text(s)=>Expr::Text(s),
-            Expr::Neg(i)=>Expr::Neg(i),
-            Expr::Not(i)=>Expr::Not(i),
-            Expr::Bin(op,a,b) if op!=Binary::Range=>Expr::Bin(op,a,b),
-            _=>return Err(Error::at(node.span,"E222","constant requires literals, earlier constants and pure operators"))
+pub fn constant(nodes: Vec<ast::Node<&str>>, ty: Option<Type>) -> Result<Expr<&str>> {
+    let mut pure = Vec::new();
+    for node in nodes {
+        let expr = match node.expr {
+            Expr::Int(n) => Expr::Int(n),
+            Expr::Bool(b) => Expr::Bool(b),
+            Expr::Text(s) => Expr::Text(s),
+            Expr::Neg(i) => Expr::Neg(i),
+            Expr::Not(i) => Expr::Not(i),
+            Expr::Bin(op, a, b) if op != Binary::Range => Expr::Bin(op, a, b),
+            _ => {
+                return Err(Error::at(
+                    node.span,
+                    "E222",
+                    "constant requires literals, earlier constants and pure operators",
+                ))
+            }
         };
-        pure.push(ast::Node{expr,span:node.span})
+        pure.push(ast::Node {
+            expr,
+            span: node.span,
+        })
     }
-    let checker=Checker{functions:&[],obligations:Default::default(),locals:vec![],mutable:vec![],records:&[],result:Type::Unit};
-    let tree=checker.expression(pure,false,ty.as_ref())?;
-    let last=tree.last().unwrap();
-    if let Some(t)=ty{require(last.span,&t,&last.ty)?;}
+    let checker = Checker {
+        functions: &[],
+        obligations: Default::default(),
+        locals: vec![],
+        mutable: vec![],
+        records: &[],
+        result: Type::Unit,
+    };
+    let tree = checker.expression(pure, false, ty.as_ref())?;
+    let last = tree.last().unwrap();
+    if let Some(t) = ty {
+        require(last.span, &t, &last.ty)?;
+    }
     crate::interpreter::fold(&tree)
 }

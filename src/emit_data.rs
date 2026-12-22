@@ -237,18 +237,26 @@ pub fn emit(tree: &[TypedNode], i: usize, line: usize, col: usize) -> String {
         Expr::Empty(_) => "Vec::new()".into(),
         Expr::Try(base) => format!("v{base}?"),
         Expr::Builtin(op, args) => match op {
-            Builtin::Args=>"std::env::args_os().skip(1).map(|s|s.to_string_lossy().into_owned()).collect()".into(),
-            Builtin::ReadText=>format!("input::read_text(&v{})",args[0]),
-            Builtin::WriteText=>format!("input::write_text(&v{},&v{})",args[0],args[1]),
-            Builtin::Join=>format!("input::join(&v{},&v{})",args[0],args[1]),
-            Builtin::Exists=>format!("std::path::Path::new(&v{}).exists()",args[0]),
-            Builtin::Env=>format!("input::env(&v{})",args[0]),
-            Builtin::Time=>"input::time()".into(),
-            Builtin::Random=>format!("input::random(v{})",args[0]),
-            Builtin::Abs=>format!("checked(v{}.checked_abs(),{loc})",args[0]),
-            Builtin::Assert=>format!("if !v{} {{trap({loc},\"R007 assertion failed\")}}",args[0]),
-            Builtin::Sorted=>format!("{{let mut data=v{};data.sort();data}}",args[0]),
-            Builtin::Search=>format!("v{}.iter().position(|v|*v==v{}).map_or(-1,|i|i as i64)",args[0],args[1]),
+            Builtin::Args => {
+                "std::env::args_os().skip(1).map(|s|s.to_string_lossy().into_owned()).collect()"
+                    .into()
+            }
+            Builtin::ReadText => format!("input::read_text(&v{})", args[0]),
+            Builtin::WriteText => format!("input::write_text(&v{},&v{})", args[0], args[1]),
+            Builtin::Join => format!("input::join(&v{},&v{})", args[0], args[1]),
+            Builtin::Exists => format!("std::path::Path::new(&v{}).exists()", args[0]),
+            Builtin::Env => format!("input::env(&v{})", args[0]),
+            Builtin::Time => "input::time()".into(),
+            Builtin::Random => format!("input::random(v{})", args[0]),
+            Builtin::Abs => format!("checked(v{}.checked_abs(),{loc})", args[0]),
+            Builtin::Assert => {
+                format!("if !v{} {{trap({loc},\"R007 assertion failed\")}}", args[0])
+            }
+            Builtin::Sorted => format!("{{let mut data=v{};data.sort();data}}", args[0]),
+            Builtin::Search => format!(
+                "v{}.iter().position(|v|*v==v{}).map_or(-1,|i|i as i64)",
+                args[0], args[1]
+            ),
             Builtin::ReadLine => "input::read_line()".into(),
             Builtin::ReadInt => {
                 "input::read_line().and_then(|s|s.as_deref().map(input::parse_int).transpose())"

@@ -14,12 +14,12 @@ mod literal;
 mod native;
 mod parser;
 mod project;
-mod tooling;
 mod resolver;
 mod source;
 mod span;
 mod tagged;
 mod token;
+mod tooling;
 mod typecheck;
 mod values;
 

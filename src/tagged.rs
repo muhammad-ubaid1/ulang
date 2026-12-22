@@ -149,28 +149,36 @@ pub fn construct(
 pub fn builtin(op: Builtin, args: &[usize], tree: &[TypedNode], span: Span) -> Result<Type> {
     use Builtin::*;
     use Type::*;
-    let outcome=|t|Outcome(Box::new(t),Box::new(Text));
-    let list=||List(Box::new(Int));
-    let (params,ty)=match op{
-        ReadLine=>(vec![],outcome(Optional(Box::new(Text)))),
-        ReadInt=>(vec![],outcome(Optional(Box::new(Int)))),
-        ReadBool=>(vec![],outcome(Optional(Box::new(Bool)))),
-        ParseInt=>(vec![Text],outcome(Int)),
-        ParseBool=>(vec![Text],outcome(Bool)),
-        Decode=>(vec![Bytes],outcome(Text)),
-        Args=>(vec![],List(Box::new(Text))),
-        ReadText=>(vec![Text],outcome(Text)),
-        WriteText=>(vec![Text,Text],outcome(Bool)),
-        Join=>(vec![Text,Text],Text),
-        Exists=>(vec![Text],Bool),
-        Env=>(vec![Text],Optional(Box::new(Text))),
-        Time=>(vec![],Int),
-        Random|Abs=>(vec![Int],Int),
-        Sorted=>(vec![list()],list()),
-        Search=>(vec![list(),Int],Int),
-        Assert=>(vec![Bool],Unit),
+    let outcome = |t| Outcome(Box::new(t), Box::new(Text));
+    let list = || List(Box::new(Int));
+    let (params, ty) = match op {
+        ReadLine => (vec![], outcome(Optional(Box::new(Text)))),
+        ReadInt => (vec![], outcome(Optional(Box::new(Int)))),
+        ReadBool => (vec![], outcome(Optional(Box::new(Bool)))),
+        ParseInt => (vec![Text], outcome(Int)),
+        ParseBool => (vec![Text], outcome(Bool)),
+        Decode => (vec![Bytes], outcome(Text)),
+        Args => (vec![], List(Box::new(Text))),
+        ReadText => (vec![Text], outcome(Text)),
+        WriteText => (vec![Text, Text], outcome(Bool)),
+        Join => (vec![Text, Text], Text),
+        Exists => (vec![Text], Bool),
+        Env => (vec![Text], Optional(Box::new(Text))),
+        Time => (vec![], Int),
+        Random | Abs => (vec![Int], Int),
+        Sorted => (vec![list()], list()),
+        Search => (vec![list(), Int], Int),
+        Assert => (vec![Bool], Unit),
     };
-    if params.len()!=args.len(){return Err(Error::at(span,"E208",format!("expected {} arguments, found {}",params.len(),args.len())))}
-    for (param,i) in params.iter().zip(args){crate::typecheck::require(tree[*i].span,param,&tree[*i].ty)?;}
+    if params.len() != args.len() {
+        return Err(Error::at(
+            span,
+            "E208",
+            format!("expected {} arguments, found {}", params.len(), args.len()),
+        ));
+    }
+    for (param, i) in params.iter().zip(args) {
+        crate::typecheck::require(tree[*i].span, param, &tree[*i].ty)?;
+    }
     Ok(ty)
 }
