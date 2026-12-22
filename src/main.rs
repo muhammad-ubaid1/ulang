@@ -12,6 +12,7 @@ mod ir;
 mod lexer;
 mod literal;
 mod native;
+mod numeric;
 mod parser;
 mod project;
 mod resolver;

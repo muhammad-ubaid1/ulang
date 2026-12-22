@@ -3,6 +3,7 @@ pub type Id = usize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Type {
+    Number(crate::numeric::Number),
     Int,
     Bool,
     Text,
@@ -53,6 +54,8 @@ impl Binary {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expr<Name> {
     Int(i64),
+    Fixed(i128,crate::numeric::Number),
+    Float(u64),
     Bool(bool),
     Read(Name),
     Neg(Id),
@@ -223,6 +226,7 @@ pub enum Tag {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Builtin {
+    Numeric(crate::numeric::Op),
     Args,
     ReadText,
     WriteText,
@@ -264,7 +268,7 @@ impl Builtin {
             "parse_int" => Self::ParseInt,
             "parse_bool" => Self::ParseBool,
             "decode_utf8" => Self::Decode,
-            _ => return None,
+            _ => Self::Numeric(crate::numeric::Op::parse(name)?),
         })
     }
 }

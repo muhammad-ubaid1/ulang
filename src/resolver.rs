@@ -121,6 +121,7 @@ impl<'s> Scope<'_, 's> {
         let span = node.span;
         let expr = match node.expr {
             Expr::Int(i) => Expr::Int(i),
+            Expr::Fixed(v,t)=>Expr::Fixed(v,t),Expr::Float(v)=>Expr::Float(v),
             Expr::Bool(b) => Expr::Bool(b),
             Expr::Neg(x) => Expr::Neg(x),
             Expr::Not(x) => Expr::Not(x),

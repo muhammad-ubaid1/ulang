@@ -21,6 +21,8 @@ fn binary(op: Binary, left: Value, right: Value) -> Result<Value, Trap> {
     if let (Add, Value::Text(a), Value::Text(b)) = (op, &left, &right) {
         return Ok(Value::Text(format!("{a}{b}")));
     }
+    if let (Value::Fixed(x,t),Value::Fixed(y,_))=(&left,&right){return crate::numeric::fixed(op,*t,*x,*y)}
+    if let (Value::Float(x),Value::Float(y))=(&left,&right){return Ok(crate::numeric::float(op,*x,*y))}
     if op == Range {
         return Ok(Value::Range(left.int(), right.int()));
     }
@@ -43,6 +45,7 @@ fn binary(op: Binary, left: Value, right: Value) -> Result<Value, Trap> {
 }
 fn trap_message(source: &Source, span: Span, trap: Trap) -> String {
     let reason = match trap {
+        Trap::Conversion=>"R008 conversion out of range",Trap::Shift=>"R009 invalid shift count",
         Trap::Overflow => "R001 overflow",
         Trap::Zero => "R002 zero divisor",
         Trap::Assertion => "R007 assertion failed",
@@ -136,6 +139,8 @@ impl<W: Write> Interpreter<'_, W> {
                 }
                 Action::Print => {
                     match value {
+                        Value::Fixed(n,_)=>writeln!(self.output,"{n}"),
+                        Value::Float(f)=>writeln!(self.output,"{f}"),
                         Value::Int(n) => writeln!(self.output, "{n}"),
                         Value::Bool(b) => writeln!(self.output, "{b}"),
                         Value::Text(text) => writeln!(self.output, "{text}"),
@@ -195,9 +200,10 @@ impl<W: Write> Interpreter<'_, W> {
             let node = &tree[i];
             let result = match node.expr {
                 Expr::Int(n) => Ok(Value::Int(n)),
+                Expr::Fixed(n,t)=>Ok(Value::Fixed(n,t)),Expr::Float(bits)=>Ok(Value::Float(f64::from_bits(bits))),
                 Expr::Bool(b) => Ok(Value::Bool(b)),
                 Expr::Read(id) => Ok(locals[id.0].clone()),
-                Expr::Neg(id) => narrow(-i128::from(values[id].int())),
+                Expr::Neg(id) => crate::numeric::negate(&values[id]),
                 Expr::Not(id) => Ok(Value::Bool(values[id] == Value::Bool(false))),
                 Expr::Try(base) => {
                     let (tag, payload) = values[base].parts();
@@ -282,9 +288,10 @@ pub fn fold(tree: &[TypedNode]) -> crate::diagnostic::Result<Expr<&'static str>>
         let node = &tree[i];
         let v = match &node.expr {
             Expr::Int(n) => Ok(Value::Int(*n)),
+            Expr::Fixed(n,t)=>Ok(Value::Fixed(*n,*t)),Expr::Float(bits)=>Ok(Value::Float(f64::from_bits(*bits))),
             Expr::Bool(b) => Ok(Value::Bool(*b)),
             Expr::Text(s) => Ok(Value::Text(s.clone())),
-            Expr::Neg(a) => narrow(-i128::from(data[*a].int())),
+            Expr::Neg(a) => crate::numeric::negate(&data[*a]),
             Expr::Not(a) => Ok(Value::Bool(data[*a] == Value::Bool(false))),
             Expr::Bin(Binary::And | Binary::Or, _, b) => Ok(data[*b].clone()),
             Expr::Bin(op, a, b) => binary(*op, data[*a].clone(), data[*b].clone()),
@@ -316,6 +323,7 @@ pub fn fold(tree: &[TypedNode]) -> crate::diagnostic::Result<Expr<&'static str>>
     }
     Ok(match data.pop().unwrap() {
         Value::Int(n) => Expr::Int(n),
+        Value::Fixed(n,t)=>Expr::Fixed(n,t),Value::Float(f)=>Expr::Float(f.to_bits()),
         Value::Bool(b) => Expr::Bool(b),
         Value::Text(s) => Expr::Text(s),
         _ => unreachable!("scalar constant"),

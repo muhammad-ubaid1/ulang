@@ -276,7 +276,7 @@ pub fn load(path: &Path, testing: bool) -> Result<Project> {
         package(dir)?
     } else {
         let root = path
-            .parent()
+            .parent().filter(|p|!p.as_os_str().is_empty())
             .unwrap_or(Path::new("."))
             .canonicalize()
             .unwrap_or_else(|_| PathBuf::from("."));

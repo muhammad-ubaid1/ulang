@@ -329,6 +329,8 @@ impl Checker<'_> {
             let mut expr = node.expr.clone();
             let ty = match expr {
                 Expr::Int(_) => Type::Int,
+                Expr::Fixed(_,n)=>n.ty(),
+                Expr::Float(_)=>Type::Number(crate::numeric::Number::Float),
                 Expr::Bool(_) => Type::Bool,
                 Expr::Text(_) => Type::Text,
                 Expr::Bytes(_) => Type::Bytes,
@@ -447,7 +449,7 @@ impl Checker<'_> {
                 }
                 Expr::Neg(a) | Expr::Not(a) => {
                     let expected = if matches!(expr, Expr::Neg(_)) {
-                        Type::Int
+                        tree[a].ty.number().filter(|n|n.signed()).map_or(Type::Int,|n|n.ty())
                     } else {
                         Type::Bool
                     };
@@ -470,7 +472,8 @@ impl Checker<'_> {
                             Type::Bool
                         }
                         Binary::Add if tree[a].ty == Type::Text => Type::Text,
-                        _ => Type::Int,
+                        Binary::Range=>Type::Int,
+                        _=>tree[a].ty.number().map_or(Type::Int,|n|n.ty()),
                     };
                     for index in [a, b] {
                         let actual = &tree[index].ty;
@@ -588,7 +591,7 @@ impl Checker<'_> {
                     Action::Assign(name)
                 }
                 Action::Print => {
-                    if !matches!(ty, Type::Int | Type::Bool | Type::Text) {
+                    if !matches!(ty, Type::Int | Type::Number(_)| Type::Bool | Type::Text) {
                         return Err(Error::at(
                             location,
                             "E204",
@@ -741,6 +744,7 @@ pub fn constant(nodes: Vec<ast::Node<&str>>, ty: Option<Type>) -> Result<Expr<&s
     for node in nodes {
         let expr = match node.expr {
             Expr::Int(n) => Expr::Int(n),
+            Expr::Fixed(v,t)=>Expr::Fixed(v,t),Expr::Float(v)=>Expr::Float(v),
             Expr::Bool(b) => Expr::Bool(b),
             Expr::Text(s) => Expr::Text(s),
             Expr::Neg(i) => Expr::Neg(i),
