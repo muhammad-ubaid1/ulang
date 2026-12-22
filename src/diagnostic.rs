@@ -9,7 +9,70 @@ pub struct Error {
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// Locations own their file names so diagnostics survive project loading.
+#[derive(Debug)]
+pub struct Location {
+    pub file: String,
+    pub start: crate::span::Position,
+    pub end: crate::span::Position,
+}
+impl Location {
+    fn from_span(source: &Source, span: Span) -> Self {
+        let (file, start) = source.file_position(span.start);
+        let (_, end) = source.file_position(span.end);
+        Self {
+            file: file.into(),
+            start,
+            end,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Report {
+    pub primary: Location,
+    pub code: &'static str,
+    pub message: String,
+    pub related: Option<(Location, &'static str)>,
+    pub rendered: String,
+}
+impl Report {
+    pub fn point(
+        file: &str,
+        line: usize,
+        column: usize,
+        code: &'static str,
+        message: impl Into<String>,
+    ) -> Box<Self> {
+        let start = crate::span::Position { line, column };
+        let message = message.into();
+        Box::new(Self {
+            primary: Location {
+                file: file.into(),
+                start,
+                end: start,
+            },
+            code,
+            rendered: format!("{file}:{line}:{column} {code} {message}"),
+            message,
+            related: None,
+        })
+    }
+}
+
 impl Error {
+    pub fn report(self, source: &Source) -> Box<Report> {
+        Box::new(Report {
+            rendered: self.render(source),
+            primary: Location::from_span(source, self.span),
+            code: self.code,
+            message: self.message,
+            related: self
+                .related
+                .map(|(span, label)| (Location::from_span(source, span), label)),
+        })
+    }
+
     pub fn at(span: Span, code: &'static str, message: impl Into<String>) -> Self {
         Self {
             span,

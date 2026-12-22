@@ -1,5 +1,10 @@
 //! Project scaffolding, formatting and machine-readable diagnostics.
-use crate::{lexer, source::Source, token::Kind};
+use crate::{
+    diagnostic::{Location, Report},
+    lexer,
+    source::Source,
+    token::Kind,
+};
 use std::{fs, path::Path};
 
 pub fn new(dir: &Path) -> Result<i32, (i32, String)> {
@@ -75,7 +80,7 @@ fn formatted(source: &Source) -> Result<String, String> {
 }
 
 pub fn format(path: &Path, check: bool) -> Result<i32, (i32, String)> {
-    let src = Source::read(path).map_err(|e| (1, e))?;
+    let src = Source::read(path).map_err(|e| (1, e.rendered))?;
     let data = formatted(&src).map_err(|e| (1, e))?;
     if data != src.text {
         if check {
@@ -84,6 +89,11 @@ pub fn format(path: &Path, check: bool) -> Result<i32, (i32, String)> {
         if data.len() > 131072 {
             return Err((1, "formatted source exceeds file size limit".into()));
         }
+        // Replacing the link itself would silently detach it from the source.
+        let target = path
+            .canonicalize()
+            .map_err(|e| (4, format!("cannot resolve source: {e}")))?;
+        let path = target.as_path();
         let dir = path.parent().unwrap_or(Path::new("."));
         let temp = crate::native::Temp::new(dir).map_err(|e| (4, e))?;
         let file = temp.0.join("formatted.ulg");
@@ -107,38 +117,41 @@ fn quote(text: &str) -> String {
     out.push('"');
     out
 }
-pub fn json(diagnostic: &str) -> String {
-    let first = diagnostic.lines().next().unwrap_or("");
-    let (loc, rest) = first
-        .match_indices(" E")
-        .find_map(|(i, _)| {
-            let loc = &first[..i];
-            let rest = &first[i + 2..];
-            let (code, _) = rest.split_once(' ')?;
-            let mut parts = loc.rsplitn(3, ':');
-            parts.next()?.parse::<usize>().ok()?;
-            parts.next()?.parse::<usize>().ok()?;
-            parts.next()?;
-            (code.len() == 3 && code.bytes().all(|b| b.is_ascii_digit())).then_some((loc, rest))
-        })
-        .unwrap_or(("", "100 source error"));
-    let (code, msg) = rest.split_once(' ').unwrap_or(("100", rest));
-    let mut parts = loc.rsplitn(3, ':');
-    let column = parts
-        .next()
-        .and_then(|n| n.parse::<usize>().ok())
-        .unwrap_or(1);
-    let line = parts
-        .next()
-        .and_then(|n| n.parse::<usize>().ok())
-        .unwrap_or(1);
-    let file = parts.next().unwrap_or("");
-    format!("{{\"file\":{},\"line\":{line},\"column\":{column},\"code\":{},\"message\":{},\"diagnostic\":{}}}",quote(file),quote(&format!("E{code}")),quote(msg),quote(diagnostic))
+fn location_json(location: &Location, message: &str) -> String {
+    format!(
+        r#""file":{},"line":{},"column":{},"end_line":{},"end_column":{},"message":{}"#,
+        quote(&location.file),
+        location.start.line,
+        location.start.column,
+        location.end.line,
+        location.end.column,
+        quote(message)
+    )
+}
+pub fn json(report: &Report) -> String {
+    let related = report
+        .related
+        .as_ref()
+        .map(|(loc, label)| format!("{{{}}}", location_json(loc, label)))
+        .unwrap_or_default();
+    format!(
+        r#"{{{},"code":{},"related":[{}],"diagnostic":{}}}"#,
+        location_json(&report.primary, &report.message),
+        quote(report.code),
+        related,
+        quote(&report.rendered)
+    )
 }
 
 #[test]
 fn json_preserves_embedded_error_words_and_windows_paths() {
-    let s = json("C:\\a E123 file.ulg:3:7 E104 unknown name Err\n");
+    let s = json(&Report::point(
+        r"C:\a E123 file.ulg",
+        3,
+        7,
+        "E104",
+        "unknown name Err",
+    ));
     assert!(s.contains(r#""code":"E104""#));
     assert!(s.contains(r#""file":"C:\\a E123 file.ulg""#));
     assert!(s.contains(r#""message":"unknown name Err""#));

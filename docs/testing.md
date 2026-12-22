@@ -151,3 +151,12 @@ suite timeout. Each child gets 60 seconds. Missing tests and skips fail.
 - Exercise all integer widths with Python-derived boundary values,
   checked traps and wrapping arithmetic. Cover binary64 signed zero,
   NaN, infinity, comparisons and fallible conversions.
+
+The M5 integer model computes 11 results for each of eight widths using
+unbounded Python integers, explicit truncation toward zero and modular
+reduction. Separate cases cover Float ties to even, nonfinite casts and
+NaN within lists. Module tests exercise a diamond dependency graph,
+qualified generic types, same-named fields and functions, incomplete
+files, constant purity and duplicate bindings. JSON tests check one-based
+primary and related ranges after CRLF and Unicode text. Unix additionally
+checks format-through-symlink behavior.

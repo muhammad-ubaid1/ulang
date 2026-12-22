@@ -115,7 +115,11 @@ The loader parses the manifest subset, canonicalizes each package root
 and walks imports depth first. Active paths detect cycles. The completed
 path index shares diamond imports. Ordered maps keep dependency resolution
 deterministic. The loader collects export visibility and maps qualified
-tokens to module-specific identifiers inaccessible to source code. File
+references to module-specific identifiers inaccessible to source code.
+Each token retains its source spelling and a separate symbol. The parser
+selects the spelling for field labels and built-in types, and the symbol
+for declarations and references. A module-end token is legal only between
+top-level declarations, so a syntax error stays in its original file. File
 offsets in the combined source translate back to original paths and lines
 in both compiler and runtime diagnostics. Build output paths are checked
 against every loaded source and manifest.
@@ -127,7 +131,10 @@ The reference engine checks fixed-width bounds using wider intermediate
 integers. Native code uses Rust primitive types and checked methods.
 Float literals enter the IR as binary64 bits.
 
-`tooling.rs` handles scaffolding, formatting and JSON. The formatter
+The frontend builds a structured diagnostic with the code, message, source
+range and optional related location before dropping the source. Plain text
+and JSON share these values. File names containing colons or error codes
+are ordinary data. `tooling.rs` handles scaffolding, formatting and JSON. The formatter
 lexes before and after indentation and rejects token changes. The test
 command selects entry-module functions in source order and interprets
 each with fresh state. The OS environment and filesystem are shared.

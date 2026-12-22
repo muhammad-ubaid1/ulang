@@ -8,7 +8,7 @@ use std::{
 const USAGE: &str = "usage: ulang --version
        ulang new NAME
        ulang fmt FILE [--check]
-       ulang test FILE
+       ulang test [FILE]
        ulang check FILE [--json]
        ulang interpret FILE [-- ARGS...]
        ulang build FILE -o OUTPUT [--release] [--emit-rust PATH]
@@ -92,7 +92,7 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
                 break;
             }
             Some("-o") if mode == "build" && out.is_none() => out = Some(output_path(path()?)),
-            Some("--release") if !release => release = true,
+            Some("--release") if matches!(mode, "build" | "run") && !release => release = true,
             Some("--emit-rust") if matches!(mode, "build" | "run") && emit.is_none() => {
                 emit = Some(path()?)
             }
@@ -113,7 +113,7 @@ pub fn dispatch(args: Vec<OsString>) -> Result<i32, Failure> {
         ));
     }
     let project = project::load(file, mode == "test")
-        .map_err(|e| (1, if json { tooling::json(&e) } else { e }))?;
+        .map_err(|e| (1, if json { tooling::json(&e) } else { e.rendered }))?;
     if project.files.iter().any(|p| {
         out.as_deref().is_some_and(|o| conflict(p, o)) || emit.is_some_and(|o| conflict(p, o))
     }) {

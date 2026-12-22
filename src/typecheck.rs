@@ -595,7 +595,7 @@ impl Checker<'_> {
                         return Err(Error::at(
                             location,
                             "E204",
-                            "print expects Int, Bool or String",
+                            "print expects a number, Bool or String",
                         ));
                     }
                     Action::Print

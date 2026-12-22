@@ -122,6 +122,9 @@ have identical observable language semantics.
 External termination and resource exhaustion may prevent any diagnostic
 or normal exit. Recoverable failures use Result.
 R004, R005 and R006 denote bounds, byte range and excessive data nesting.
+Use `ulang check FILE --json` for machine-readable source errors. See
+[JSON fields and ranges](m5.md#tool-behavior). Invalid characters outside
+strings and comments are lexical errors (E104) before import lookup.
 R007 reports assertion failure, R008 invalid casts and R009 invalid shifts.
 
 ## Practical data
@@ -212,7 +215,7 @@ Numbers, Bool and String are directly printable.
 ## Tagged values
 
 Declare a closed type with `enum Event { Stop, Count(Int) }`. Variants
-have globally unique names and zero or one payload. Write `Stop` or
+have unique names within their defining module and zero or one payload. Write `Stop` or
 `Count(4)`. A tuple can hold multiple payload components. `Option<T>` has
 Some(T) and None. `Result<T,E>` has Ok(T) and Err(E). Supply the missing
 type information for None, Ok and Err via an expected type such as a

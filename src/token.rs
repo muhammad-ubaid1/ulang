@@ -8,6 +8,10 @@ pub enum Kind {
     False,
     Reserved,
     Ident,
+    // The project loader distinguishes references, aliases and file boundaries.
+    Qualified,
+    Alias,
+    ModuleEnd,
     Integer,
     Float,
     Fixed,
@@ -31,11 +35,12 @@ pub enum Kind {
     Semicolon,
     Newline,
     Eof,
-    Invalid,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Token<'s> {
     pub kind: Kind,
     pub text: &'s str,
+    /// Name in the module namespace. Field labels and built-in types use text.
+    pub symbol: &'s str,
     pub span: Span,
 }

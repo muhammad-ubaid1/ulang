@@ -1,5 +1,8 @@
+(* Each source file ends independently. A qualified name refers to an
+   imported declaration only when its first identifier is an import. *)
 program    = lines { "import" identifier separator }
-             { [ "pub" ] ( function | record | enumeration | constant [ separator ] ) lines } EOF ;
+             { [ "pub" ] ( function | record | enumeration | constant separator ) lines }
+             [ [ "pub" ] constant ] EOF ;
 constant   = "const" identifier [ ":" type ] "=" lines expression ;
 qualified  = identifier [ "." identifier ] ;
 width      = "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" ;

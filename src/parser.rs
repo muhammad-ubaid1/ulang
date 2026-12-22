@@ -33,7 +33,7 @@ pub fn parse_mode(tokens: Vec<Token<'_>>, testing: bool) -> Result<Program<&str>
     let records = tokens
         .windows(2)
         .filter(|pair| matches!(pair[0].text, "struct" | "enum") && pair[1].kind == Kind::Ident)
-        .map(|pair| pair[1].text)
+        .map(|pair| pair[1].symbol)
         .collect();
     Parser {
         records,
@@ -87,10 +87,21 @@ impl<'s> Parser<'s> {
     }
     fn name(&mut self) -> Result<Token<'s>> {
         let token = self.peek();
+        if token.kind == Kind::Alias {
+            return Err(self.error("E220", "cannot bind an imported module name"));
+        }
         if !self.take(Kind::Ident) {
             return Err(self.error("E106", "expected a non-reserved identifier"));
         }
         Ok(token)
+    }
+    fn field_name(&mut self) -> Result<Token<'s>> {
+        let field = self.peek();
+        if self.take(Kind::Alias) {
+            Ok(field)
+        } else {
+            self.name()
+        }
     }
     fn ty(&mut self, unit: bool) -> Result<Type> {
         self.parse_type(unit, 0)
@@ -163,12 +174,12 @@ impl<'s> Parser<'s> {
         } else if let Some(id) = self
             .records
             .iter()
-            .position(|&name| name == self.peek().text)
+            .position(|&name| name == self.peek().symbol)
         {
             self.cursor += 1;
             Type::Record(id, self.type_args(depth)?)
         } else {
-            return Err(self.error("E101","expected Int, Bool, String, Bytes, Range, List, array, tuple or declared record type"));
+            return Err(self.error("E101", "expected Int, a fixed-width integer, Float, Bool, String, Bytes, Range, a collection, tuple or declared type"));
         };
         Ok(ty)
     }
@@ -201,7 +212,7 @@ impl<'s> Parser<'s> {
                 self.lines();
                 let name = self.name()?;
                 if self.params.contains(&name.text)
-                    || self.records.contains(&name.text)
+                    || self.records.contains(&name.symbol)
                     || builtin_type(name.text)
                 {
                     return Err(Error::at(
@@ -229,7 +240,7 @@ impl<'s> Parser<'s> {
         }
         if !matches!(name, "Map" | "Set")
             && !self.tokens.windows(3).any(|ts| {
-                matches!(ts[0].text, "fn" | "struct") && ts[1].text == name && ts[2].text == "<"
+                matches!(ts[0].text, "fn" | "struct") && ts[1].symbol == name && ts[2].text == "<"
             })
         {
             return false;
@@ -247,6 +258,7 @@ impl<'s> Parser<'s> {
                 _ if matches!(
                     t.kind,
                     Kind::Ident
+                        | Kind::Qualified
                         | Kind::Integer
                         | Kind::Newline
                         | Kind::Comma
@@ -276,7 +288,11 @@ impl<'s> Parser<'s> {
         self.lines();
         let mut fields = vec![];
         while !self.take(Kind::RightBrace) {
-            let field = self.name()?;
+            let field = if is_enum {
+                self.name()?
+            } else {
+                self.field_name()?
+            };
             let ty = if is_enum {
                 if self.take(Kind::Open) {
                     let t = self.ty(false)?;
@@ -291,7 +307,7 @@ impl<'s> Parser<'s> {
                 self.ty(false)?
             };
             fields.push(Parameter {
-                name: field.text.to_owned(),
+                name: if is_enum { field.symbol } else { field.text }.to_owned(),
                 ty,
                 span: field.span,
             });
@@ -312,21 +328,21 @@ impl<'s> Parser<'s> {
         Ok(Record {
             arity,
             is_enum,
-            name: name.text.to_owned(),
+            name: name.symbol.to_owned(),
             fields,
             span: name.span,
         })
     }
     fn binding(&mut self) -> Result<Token<'s>> {
         let name = self.name()?;
-        if self.constants.iter().any(|(key, _)| *key == name.text) {
+        if self.constants.iter().any(|(key, _)| *key == name.symbol) {
             return Err(Error::at(name.span, "E222", "cannot shadow a constant"));
         }
         Ok(name)
     }
     fn constant(&mut self) -> Result<Statement<&'s str>> {
         let name = self.name()?;
-        if self.constants.iter().any(|(k, _)| *k == name.text) {
+        if self.constants.iter().any(|(k, _)| *k == name.symbol) {
             return Err(Error::at(name.span, "E222", "duplicate constant"));
         }
         let ty = if self.take(Kind::Colon) {
@@ -337,11 +353,11 @@ impl<'s> Parser<'s> {
         self.expect(Kind::Assign, "= after constant")?;
         let nodes = self.expression(false)?;
         let value = crate::typecheck::constant(nodes, ty)?;
-        self.constants.push((name.text, value.clone()));
+        self.constants.push((name.symbol, value.clone()));
         // Retain the binding for duplicate-name and assignment checks in blocks.
         Ok(Statement {
             action: Action::Bind {
-                name: name.text,
+                name: name.symbol,
                 span: name.span,
                 mutable: false,
                 annotation: None,
@@ -360,10 +376,18 @@ impl<'s> Parser<'s> {
         self.lines();
         while self.peek().kind != Kind::Eof {
             self.params.clear();
+            if self.take(Kind::ModuleEnd) {
+                self.lines();
+                continue;
+            }
+            self.word("pub");
             if self.word("const") {
                 self.constant()?;
                 if !self.take(Kind::Semicolon)
-                    && !matches!(self.peek().kind, Kind::Newline | Kind::Eof)
+                    && !matches!(
+                        self.peek().kind,
+                        Kind::Newline | Kind::ModuleEnd | Kind::Eof
+                    )
                 {
                     return Err(self.error("E108", "expected constant separator"));
                 }
@@ -392,7 +416,7 @@ impl<'s> Parser<'s> {
                     self.expect(Kind::Colon, ": before parameter type")?;
                     self.lines();
                     params.push(Parameter {
-                        name: param.text,
+                        name: param.symbol,
                         span: param.span,
                         ty: self.ty(false)?,
                     });
@@ -426,7 +450,7 @@ impl<'s> Parser<'s> {
             let body = self.block(0)?;
             functions.push(Function {
                 arity,
-                name: name.text,
+                name: name.symbol,
                 span: name.span,
                 params,
                 result,
@@ -495,7 +519,7 @@ impl<'s> Parser<'s> {
             self.expect(Kind::Assign, "= and an initializer")?;
             tree = self.expression(false)?;
             Action::Bind {
-                name: token.text,
+                name: token.symbol,
                 span: token.span,
                 mutable: first.text == "var",
                 annotation,
@@ -524,11 +548,14 @@ impl<'s> Parser<'s> {
             self.lines();
             let mut arms = vec![];
             while !self.take(Kind::RightBrace) {
-                let variant = self.name()?;
+                let variant = self.peek();
+                if !self.take(Kind::Qualified) {
+                    self.name()?;
+                }
                 let binding = if self.take(Kind::Open) {
                     let name = self.binding()?;
                     self.expect(Kind::Close, ") after payload binding")?;
-                    Some(name.text)
+                    Some(name.symbol)
                 } else {
                     None
                 };
@@ -536,7 +563,7 @@ impl<'s> Parser<'s> {
                 self.lines();
                 let body = vec![self.statement(depth + 1)?];
                 arms.push(Arm {
-                    label: variant.text.into(),
+                    label: variant.symbol.into(),
                     span: variant.span,
                     binding,
                     body,
@@ -573,16 +600,16 @@ impl<'s> Parser<'s> {
                 return Err(self.error("E101", "expected in after loop variable"));
             }
             tree = self.expression(false)?;
-            Action::For(var.text, var.span, self.block(depth)?)
+            Action::For(var.symbol, var.span, self.block(depth)?)
         } else if self.word("while") {
             tree = self.expression(false)?;
             Action::While(self.block(depth)?)
         } else if first.kind == Kind::LeftBrace {
             Action::Block(self.block(depth)?)
-        } else if self.take(Kind::Ident) {
+        } else if self.take(Kind::Ident) || self.take(Kind::Qualified) {
             if self.take(Kind::Assign) {
                 tree = self.expression(false)?;
-                Action::Assign(first.text)
+                Action::Assign(first.symbol)
             } else {
                 self.cursor -= 1;
                 let root = self.expr(0, 0, false)?;
@@ -653,7 +680,7 @@ impl<'s> Parser<'s> {
         self.lines();
         let mut values = vec![];
         while !self.take(Kind::RightBrace) {
-            let field = self.name()?;
+            let field = self.field_name()?;
             self.expect(Kind::Colon, ": after field")?;
             let value = self.expr(0, depth + 1, true)?;
             values.push((
@@ -816,12 +843,12 @@ impl<'s> Parser<'s> {
                 self.cursor += 1;
                 self.push(Expr::Bool(token.kind == Kind::True), token.span)
             }
-            Kind::Ident => {
+            Kind::Ident | Kind::Qualified => {
                 self.cursor += 1;
                 if inside {
                     self.lines();
                 }
-                let types = if self.applied(token.text) {
+                let types = if self.applied(token.symbol) {
                     self.type_args(0)?
                 } else {
                     vec![]
@@ -829,9 +856,9 @@ impl<'s> Parser<'s> {
                 if self.take(Kind::Open) {
                     let args = self.arguments(depth)?;
                     if types.is_empty() {
-                        self.push(Expr::Call(token.text, args), token.span)
+                        self.push(Expr::Call(token.symbol, args), token.span)
                     } else {
-                        self.push(Expr::Apply(token.text, types, args), token.span)
+                        self.push(Expr::Apply(token.symbol, types, args), token.span)
                     }
                 } else if self.peek().kind == Kind::LeftBrace
                     && self.tokens[self.cursor + 1..]
@@ -843,7 +870,7 @@ impl<'s> Parser<'s> {
                     let id = self
                         .records
                         .iter()
-                        .position(|&n| n == token.text)
+                        .position(|&n| n == token.symbol)
                         .ok_or_else(|| Error::at(token.span, "E211", "unknown record type"))?;
                     self.record_literal(token, Type::Record(id, types), depth)?
                 } else {
@@ -854,8 +881,8 @@ impl<'s> Parser<'s> {
                         .constants
                         .iter()
                         .rev()
-                        .find(|(k, _)| *k == token.text)
-                        .map_or(Expr::Read(token.text), |(_, v)| v.clone());
+                        .find(|(k, _)| *k == token.symbol)
+                        .map_or(Expr::Read(token.symbol), |(_, v)| v.clone());
                     self.push(value, token.span)
                 }
             }

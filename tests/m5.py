@@ -251,6 +251,229 @@ class Projects(unittest.TestCase):
             (self.root/"app/escape.ulg").symlink_to(self.root/"outside.ulg")
             self.reject("app/start.ulg")
 
+    def test_module_binding_rules(self):
+        for library, body in [
+            ("pub fn x(){}", "let lib.x=2; print(lib.x)"),
+            ("pub fn len()->Int{return 42}", "let lib=[1]; print(lib.len())"),
+            ("pub const K=1\npub fn f(K:Int)->Int{return K}", "print(lib.f(7))"),
+            ("pub const K=1\npub enum Color {K,Blue}", "print(lib.K)"),
+            ("pub struct Float{n:Int}", ""),
+            ("pub enum Bad{Some(Int),None}", ""),
+            ("pub fn f(){(main)}", ""),
+        ]:
+            with self.subTest(library=library, body=body):
+                self.write("lib.ulg", library)
+                self.write("main.ulg", "import lib\nfn main(){" + body + "}")
+                self.reject("main.ulg")
+        self.write("lib.ulg", "pub fn f(){}")
+        for src in ["const K=1\nfn main(){let K:Int=9;print(K)}",
+                    "struct R{lib.f:Int} fn main(){let x=R{lib.f:1}}",
+                    "const main=4\nfn main(){print(main)}"]:
+            with self.subTest(src=src):
+                self.write("main.ulg", "import lib\n" + src)
+                self.reject("main.ulg")
+
+    def test_module_lexical_context(self):
+        self.write("lib.ulg", """pub fn f()->Int{return (g
+        ())}
+        fn g()->Int{return 3}
+        pub struct Item {g:Int, f:Int}
+        pub fn item()->Item{return Item{g:11,f:12}}""")
+        self.write("main.ulg", """import lib
+        fn f()->Int{return 5}
+        fn main(){
+            let f:Int=1
+            print(f<2)
+            print(f())
+            print(lib.f())
+            print(lib.item().g)
+            print(lib.item().f)
+        }""")
+        self.engines("main.ulg", "true\n5\n3\n11\n12\n")
+
+    def test_module_end(self):
+        self.write("main.ulg", "import a\nimport b\nfn main(){}")
+        self.write("a.ulg", "pub fn broken()")
+        self.write("b.ulg", "{}")
+        self.reject("main.ulg")
+        for broken in ["fn broken(){", "const x =", "pub fn broken()"]:
+            with self.subTest(broken=broken):
+                self.write("a.ulg", broken)
+                self.write("b.ulg", "fn next(){}")
+                code, out, err = self.invoke(TOOL, "check", "main.ulg", "--json")
+                self.assertEqual((code, out), (1, b""), err)
+                d = json.loads(err)
+                self.assertEqual((Path(d["file"]).name, d["line"], d["column"]),
+                                 ("a.ulg", 1, len(broken)+1))
+
+    def test_library_entry_isolation(self):
+        self.write("lib.ulg", "pub fn f(){print((main\n()))}")
+        self.write("main.ulg", "import lib\nfn main(){}")
+        self.reject("main.ulg")
+        self.write("lib.ulg", "pub fn f()->Int{return (main\n())}")
+        self.write("main.ulg", "import lib\nfn main(){}")
+        self.reject("main.ulg")
+        self.write("lib.ulg", "pub fn f()->Int{return 2}\nfn test_hidden(){assert(false)}")
+        self.write("main.ulg", "import lib\nfn test_root(){assert(lib.f()==2)}")
+        self.ok("test", "main.ulg", out="ok test_root\n")
+
+    def test_qualified_generic_diamond(self):
+        self.write("base.ulg", "pub struct Boxed<T>{value:T}\npub const N=5")
+        for name in ("a", "b"):
+            self.write(name+".ulg", "import base\npub fn make()->base.Boxed<Int>{"
+                       "return base.Boxed<Int>{value:base.N}}")
+        self.write("main.ulg", """import a
+        import b
+        import base
+        fn id<T>(v:T)->T{return v}
+        fn main(){
+            print(a.make()==b.make())
+            print(id<base.Boxed<Int>>(b.make()).value)
+        }""")
+        self.engines("main.ulg", "true\n5\n")
+
+    def test_constant_purity_and_limits(self):
+        self.write("main.ulg", """const S="hi"+"!"
+        const OK=false && (1/0==0)
+        const NAN=0.0/0.0
+        fn main(){
+            print(S)
+            print(OK)
+            print(NAN!=NAN)
+            {const X=1;print(X)}
+            {const X=2;print(X)}
+        }""")
+        self.engines("main.ulg", "hi!\nfalse\ntrue\n1\n2\n")
+        for expr in ['write_text("danger","bad")', 'call()', '127i8+1i8',
+                     '0u8-1u8', 'true && (1/0==0)', '"'+("x"*4097)+'"']:
+            self.write("main.ulg", "const C="+expr+"\nfn call()->Int{return 1} fn main(){}")
+            self.invalid("main.ulg")
+            self.assertFalse((self.root/"danger").exists())
+
+    def test_cli_flag_scope(self):
+        self.write("main.ulg", "fn main(){}\nfn test_a(){}")
+        for command in ["test", "interpret", "check"]:
+            with self.subTest(command=command):
+                self.assertEqual(self.invoke(TOOL, command, "main.ulg", "--release")[:2],
+                                 (2, b""))
+
+    def test_json_path_and_related(self):
+        name = "sample:1:2 E999 fake.ulg" if os.name != "nt" else "sample E999 fake.ulg"
+        self.write(name, "fn main(){\r\nlet a=1\r\nlet a=2\r\n}")
+        code, out, err = self.invoke(TOOL, "check", name, "--json")
+        self.assertEqual((code, out), (1, b""))
+        d = json.loads(err)
+        self.assertEqual((d["file"], d["line"], d["column"], d["code"]),
+                         (name, 3, 5, "E203"))
+        self.assertIn("first declared", d["diagnostic"])
+        self.assertIn(name+":2:5", d["diagnostic"])
+
+    def test_manifest_validation(self):
+        self.write("main.ulg", "fn main(){}")
+        self.write("dep/ULang.toml", '[package]\nname="dep"\nentry="lib.ulg"')
+        self.write("dep/lib.ulg", "pub fn f(){}")
+        package = '[package]\nname="app"\nentry="main.ulg"\n'
+        for extra in ['name="again"', '[package]', 'unknown="yes"',
+                      '[dependencies]\nfn="dep"', '[dependencies]\ntrue="dep"',
+                      '[dependencies]\nx="dep"\nx="dep"']:
+            with self.subTest(extra=extra):
+                self.write("ULang.toml", package + extra)
+                self.reject("ULang.toml")
+        self.write("main.ulg", "import dep\nfn main(){dep.f()}")
+        self.write("dep.ulg", "pub fn f(){}")
+        self.write("ULang.toml", package + '[dependencies]\ndep="dep"')
+        self.reject("ULang.toml")
+
+    def test_formatter_symlink(self):
+        if os.name == "nt":
+            # Windows symlink creation can require Developer Mode.
+            self.write("real.ulg", "fn main(){\nprint(1)\n}")
+            self.ok("fmt", "real.ulg")
+        else:
+            self.write("real.ulg", "fn main(){\nprint(1)\n}")
+            link = self.root / "alias.ulg"
+            link.symlink_to("real.ulg")
+            self.ok("fmt", "alias.ulg")
+            self.assertTrue(link.is_symlink())
+        self.assertEqual((self.root/"real.ulg").read_bytes(), b"fn main(){\n    print(1)\n}")
+        self.ok("fmt", "real.ulg", "--check")
+
+    def test_integer_model(self):
+        # Derive signed, fixed-width results from unbounded Python integers.
+        lines = ["fn main(){"]
+        expected = []
+        for bits in (8, 16, 32, 64):
+            modulus = 1 << bits
+            for sign in ("i", "u"):
+                suffix = sign + str(bits)
+                lo = -(modulus // 2) if sign == "i" else 0
+                hi = lo + modulus - 1
+                x, y = (lo + 3, -7) if lo else (hi - 3, 7)
+                a, b = f"({x}{suffix})", f"({y}{suffix})"
+                q = abs(x) // abs(y)
+                if (x < 0) != (y < 0):
+                    q = -q
+                for expr, value in [
+                    (f"{a}/{b}", q), (f"{a}%{b}", x-q*y),
+                    (f"wrapping_mul({a},{b})", x*y),
+                    (f"wrapping_add({a},{b})", x+y),
+                    (f"wrapping_sub({a},{b})", x-y),
+                    (f"shl({a},{bits-1})", x << (bits-1)),
+                    (f"shr({a},{bits-1})", x >> (bits-1)),
+                    (f"bit_and({a},{b})", x & y),
+                    (f"bit_or({a},{b})", x | y),
+                    (f"bit_xor({a},{b})", x ^ y),
+                    (f"bit_not({a})", ~x),
+                ]:
+                    lines.append(f"print({expr})")
+                    expected.append(str((value-lo) % modulus + lo))
+        self.write("model.ulg", "\n".join(lines + ["}"]))
+        self.engines("model.ulg", "\n".join(expected) + "\n")
+
+    def test_float_boundaries(self):
+        self.write("edge.ulg", """fn main(){
+            print(Float(9007199254740993))
+            print(Float(9007199254740995))
+            print(1.0 / -0.0)
+            print(-7.5 % 2.0)
+            print(u8(-0.9))
+            print(Int(-9223372036854775808.0))
+            match to_i64(9223372036854775808.0){Ok(n)=>print(n),Err(e)=>print(e)}
+            match to_u8(1.0/0.0){Ok(n)=>print(n),Err(e)=>print(e)}
+            let a=[0.0/0.0]
+            print(a==a)
+        }""")
+        self.engines("edge.ulg", "9007199254740992\n9007199254740996\n-inf\n-1.5\n0\n"
+                     "-9223372036854775808\nconversion out of range\nconversion out of range\nfalse\n")
+
+    def test_diagnostic_spans(self):
+        self.write("main.ulg", "import lib\nfn main(){lib.f()}")
+        self.write("lib.ulg", "pub fn f(){\r\nlet π=1\r\n}")
+        self.invalid("main.ulg")
+        self.write("lib.ulg", 'pub fn f(){\r\nlet abc="π"\r\nlet abc=2\r\n}')
+        code, out, err = self.invoke(TOOL, "check", "main.ulg", "--json")
+        self.assertEqual((code, out), (1, b""))
+        d = json.loads(err)
+        self.assertEqual((Path(d["file"]).name, d["code"]), ("lib.ulg", "E203"))
+        self.assertEqual((d["line"], d["column"], d["end_line"], d["end_column"]),
+                         (3, 5, 3, 8))
+        self.assertEqual(len(d["related"]), 1)
+        prev = d["related"][0]
+        self.assertEqual((prev["file"], prev["line"], prev["column"], prev["end_column"]),
+                         (d["file"], 2, 5, 8))
+        self.write("main.ulg", "import lib\nimport lib\nfn main(){}")
+        d = json.loads(self.invoke(TOOL, "check", "main.ulg", "--json")[2])
+        self.assertEqual((d["code"], d["line"], d["column"]), ("E220", 2, 8))
+
+    def test_imported_lexical_error(self):
+        self.write("main.ulg", "import lib\nfn main(){print(lib.get())}")
+        self.write("lib.ulg", "pub const A=2i8\np@ub fn get()->i8{return A}")
+        code, out, err = self.invoke(TOOL, "check", "main.ulg", "--json")
+        self.assertEqual((code, out), (1, b""))
+        d = json.loads(err)
+        self.assertEqual((Path(d["file"]).name, d["line"], d["column"], d["code"]),
+                         ("lib.ulg", 2, 2, "E104"))
+
     def test_module_trap(self):
         self.write("a.ulg","pub fn fail(){\r\n    print(1/0)\r\n}")
         self.write("main.ulg","import a\nfn main(){a.fail()}")

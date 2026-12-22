@@ -1,5 +1,6 @@
 //! Resolve file modules before parsing. Keep token spans in the original sources.
 use crate::{
+    diagnostic::{Error, Report},
     ir, lexer, parser, resolver,
     source::Source,
     span::Span,
@@ -11,13 +12,14 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-type Result<T> = std::result::Result<T, String>;
+type Result<T> = std::result::Result<T, Box<Report>>;
 type Paths = BTreeMap<String, PathBuf>;
-fn report(path: &Path, message: &str) -> String {
-    format!("{}:1:1 E220 {message}", path.display())
+fn report(path: &Path, message: &str) -> Box<Report> {
+    Report::point(&Source::display_path(path), 1, 1, "E220", message)
 }
 fn ident(s: &str) -> bool {
     !s.is_empty()
+        && lexer::word(s) == Kind::Ident
         && s.bytes()
             .enumerate()
             .all(|(i, b)| b.is_ascii_alphabetic() || b == b'_' || i > 0 && b.is_ascii_digit())
@@ -56,10 +58,12 @@ fn package(dir: &Path) -> Result<(Package, PathBuf)> {
     let mut deps = Paths::new();
     for (i, line) in src.text.lines().enumerate() {
         let error = || {
-            format!(
-                "{}:{}:1 E220 invalid or duplicate manifest entry",
-                src.name,
-                i + 1
+            Report::point(
+                &src.name,
+                i + 1,
+                1,
+                "E220",
+                "invalid or duplicate manifest entry",
             )
         };
         let line = line.trim();
@@ -111,7 +115,6 @@ struct Unit {
     source: Source,
     imports: BTreeMap<String, usize>,
     names: BTreeMap<String, bool>,
-    functions: BTreeSet<String>,
     start: usize,
     path: PathBuf,
 }
@@ -136,7 +139,7 @@ impl Graph {
             return Err(report(&path, "module graph limit exceeded"));
         }
         let source = Source::read(&path)?;
-        let tokens = lexer::lex(&source.text).map_err(|e| e.render(&source))?;
+        let tokens = lexer::lex(&source.text).map_err(|e| e.report(&source))?;
         self.tokens += tokens.len();
         if self.tokens > 65536 {
             return Err(report(&path, "project token limit exceeded"));
@@ -157,7 +160,12 @@ impl Graph {
                 )
                 || imports.contains_key(alias)
             {
-                return Err(report(&path, "expected unique import identifier"));
+                return Err(Error::at(
+                    tokens[i + 1].span,
+                    "E220",
+                    "expected unique import identifier",
+                )
+                .report(&source));
             }
             let sibling = key
                 .parent()
@@ -165,7 +173,12 @@ impl Graph {
                 .join(format!("{alias}.ulg"));
             let (child, file) = if let Some(dir) = pkg.deps.get(alias) {
                 if sibling.exists() {
-                    return Err(report(&path, "ambiguous dependency and sibling import"));
+                    return Err(Error::at(
+                        tokens[i + 1].span,
+                        "E220",
+                        "ambiguous dependency and sibling import",
+                    )
+                    .report(&source));
                 }
                 self.files.push(dir.join("ULang.toml"));
                 package(dir)?
@@ -195,7 +208,9 @@ impl Graph {
                 && t.text == "pub"
                 && !matches!(tokens[i + 1].text, "fn" | "const" | "enum" | "struct")
             {
-                return Err(report(&path, "pub must precede a declaration"));
+                return Err(
+                    Error::at(t.span, "E220", "pub must precede a declaration").report(&source)
+                );
             }
             if depth == 0 && matches!(t.text, "fn" | "const" | "struct" | "enum") {
                 let public = i > 0 && tokens[i - 1].text == "pub";
@@ -204,17 +219,27 @@ impl Graph {
                     .find(|n| n.kind != Kind::Newline)
                     .unwrap();
                 if name.kind == Kind::Ident {
-                    if t.kind == Kind::Fn {
-                        functions.insert(name.text.to_owned());
-                    }
-                    if !entry && name.text == "main" {
-                        return Err(report(&path, "a library cannot declare main"));
-                    }
-                    if name.text != "main"
-                        && names.insert(name.text.into(), public).is_some()
-                        && (!entry || public || t.text == "const")
-                    {
-                        return Err(report(&path, "duplicate module declaration"));
+                    if name.text == "main" {
+                        if !entry || t.kind != Kind::Fn {
+                            return Err(Error::at(
+                                name.span,
+                                "E220",
+                                "main must be the executable function",
+                            )
+                            .report(&source));
+                        }
+                    } else {
+                        let duplicate = names.insert(name.text.into(), public).is_some();
+                        // Keep duplicate functions in the resolver for its two-span diagnostic.
+                        let repeated_fn = t.kind == Kind::Fn && !functions.insert(name.text);
+                        if duplicate && !repeated_fn {
+                            return Err(Error::at(
+                                name.span,
+                                "E220",
+                                "duplicate module declaration",
+                            )
+                            .report(&source));
+                        }
                     }
                 }
                 if t.text == "enum" {
@@ -228,7 +253,19 @@ impl Graph {
                     Kind::Close => payload = payload.saturating_sub(1),
                     Kind::Comma | Kind::Newline if payload == 0 => next_variant = true,
                     Kind::Ident if next_variant && payload == 0 => {
-                        names.insert(t.text.into(), variants == Some(true));
+                        if names
+                            .insert(t.text.into(), variants == Some(true))
+                            .is_some()
+                            || matches!(t.text, "_" | "Some" | "None" | "Ok" | "Err" | "main")
+                            || crate::ast::Builtin::parse(t.text).is_some()
+                        {
+                            return Err(Error::at(
+                                t.span,
+                                "E215",
+                                "duplicate or conflicting enum variant",
+                            )
+                            .report(&source));
+                        }
                         next_variant = false;
                     }
                     _ => (),
@@ -253,7 +290,6 @@ impl Graph {
             source,
             imports,
             names,
-            functions,
             start,
             path,
         });
@@ -306,83 +342,70 @@ pub fn load(path: &Path, testing: bool) -> Result<Project> {
         let offset = joined.len();
         files.push((offset, unit.source.name.clone()));
         joined.push_str(&unit.source.text);
-        let local = lexer::lex(&unit.source.text).map_err(|e| e.render(&unit.source))?;
+        let local = lexer::lex(&unit.source.text).map_err(|e| e.report(&unit.source))?;
         let mut i = unit.start;
-        let mut level = 0usize;
         while i + 1 < local.len() {
             let mut t = local[i];
-            if level == 0 && t.text == "pub" {
-                i += 1;
-                continue;
-            }
-            let mut word = t.text.to_owned();
+            let mut symbol = None;
             if t.kind == Kind::Ident && (i == 0 || local[i - 1].kind != Kind::Dot) {
-                if let Some(other) = unit
-                    .imports
-                    .get(t.text)
-                    .filter(|_| local[i + 1].kind == Kind::Dot)
-                {
-                    let member = local[i + 2];
-                    if member.kind != Kind::Ident
-                        || graph.units[*other].names.get(member.text) != Some(&true)
-                    {
-                        return Err(format!(
-                            "{} E221 private or unknown export",
-                            unit.source.location(member.span.start)
-                        ));
+                if let Some(other) = unit.imports.get(t.text) {
+                    if local[i + 1].kind == Kind::Dot {
+                        let member = local[i + 2];
+                        if member.kind != Kind::Ident
+                            || graph.units[*other].names.get(member.text) != Some(&true)
+                        {
+                            return Err(Error::at(
+                                member.span,
+                                "E221",
+                                "private or unknown export",
+                            )
+                            .report(&unit.source));
+                        }
+                        symbol = Some(format!("@{other}_{}", member.text));
+                        t.kind = Kind::Qualified;
+                        t.span.end = member.span.end;
+                        i += 2;
+                    } else {
+                        t.kind = Kind::Alias;
                     }
-                    word = format!("@{other}_{}", member.text);
-                    t.span.end = member.span.end;
-                    i += 2;
-                } else if id != root && t.text == "main" && local[i + 1].kind == Kind::Open {
-                    return Err(report(
-                        &unit.path,
-                        "cannot call executable main from a library",
-                    ));
                 } else if scoped
-                    && unit.names.contains_key(t.text)
-                    && (local[i + 1].kind != Kind::Colon || (i > 0 && local[i - 1].text == "const"))
-                    && (!unit.functions.contains(t.text)
-                        || matches!(local[i + 1].text, "(" | "<")
-                        || (i > 0 && local[i - 1].kind == Kind::Fn))
+                    && (unit.names.contains_key(t.text) || (id != root && t.text == "main"))
                 {
-                    word = format!("@{id}_{}", t.text);
+                    // Attach the symbol even at a colon, comparison or line break.
+                    // The parser knows which positions denote field labels.
+                    symbol = Some(format!("@{id}_{}", t.text));
                 }
             }
-            if t.kind == Kind::LeftBrace {
-                level += 1
-            }
-            if t.kind == Kind::RightBrace {
-                level = level.saturating_sub(1)
-            }
-            tokens.push((
-                t.kind,
-                Span::new(offset + t.span.start, offset + t.span.end),
-            ));
-            spellings.push(word);
-            i += 1
+            t.span = Span::new(offset + t.span.start, offset + t.span.end);
+            tokens.push(t);
+            spellings.push(symbol);
+            i += 1;
         }
         let pos = joined.len();
-        if id == root {
-            tokens.push((Kind::Eof, Span::new(pos, pos)));
-            spellings.push(String::new());
+        let kind = if id == root {
+            Kind::Eof
         } else {
-            tokens.push((Kind::Newline, Span::new(pos, pos + 1)));
-            spellings.push("\\n".into());
             joined.push('\n');
-        }
+            Kind::ModuleEnd
+        };
+        tokens.push(Token {
+            kind,
+            span: Span::new(pos, pos),
+            text: "",
+            symbol: "",
+        });
+        spellings.push(None);
     }
     let source = Source::combined(joined, files);
-    let tokens = tokens
-        .into_iter()
-        .zip(&spellings)
-        .map(|((kind, span), s)| Token {
-            kind,
-            span,
-            text: s.as_str(),
-        })
-        .collect();
-    let syntax = parser::parse_mode(tokens, testing).map_err(|e| e.render(&source))?;
+    for (token, spelling) in tokens.iter_mut().zip(&spellings) {
+        if let Some(name) = spelling {
+            token.symbol = name;
+            if token.kind == Kind::Qualified {
+                token.text = name;
+            }
+        }
+    }
+    let syntax = parser::parse_mode(tokens, testing).map_err(|e| e.report(&source))?;
     let mut tests = vec![];
     if testing {
         for (id, f) in syntax.functions.iter().enumerate() {
@@ -396,10 +419,12 @@ pub fn load(path: &Path, testing: bool) -> Result<Project> {
             };
             if name.starts_with("test_") {
                 if f.arity != 0 || !f.params.is_empty() || f.result != crate::ast::Type::Unit {
-                    return Err(report(
-                        path,
+                    return Err(Error::at(
+                        f.span,
+                        "E220",
                         "test functions must take no arguments and return Unit",
-                    ));
+                    )
+                    .report(&source));
                 }
                 tests.push((name.into(), id));
             }
@@ -407,7 +432,7 @@ pub fn load(path: &Path, testing: bool) -> Result<Project> {
     }
     let program = resolver::resolve(syntax)
         .and_then(typecheck::lower)
-        .map_err(|e| e.render(&source))?;
+        .map_err(|e| e.report(&source))?;
     Ok(Project {
         source,
         program,

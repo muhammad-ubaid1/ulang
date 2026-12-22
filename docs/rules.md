@@ -69,6 +69,9 @@ rejection before execution.
 | CAST-01 | M5 | Numeric operations | checked and recoverable conversion | truncation, overflow, NaN to Int | m5.py | Verified | Verified |
 | LIB-01 | M5 | Standard library | UTF-8 read/write, paths and arguments | missing file, invalid bytes | m5.py | Verified | Verified |
 | LIB-02 | M5 | Standard library | clock, seeded random, sort, search and abs | missing environment variable or element | m5.py | Verified | Verified |
-| CLI-01 | M5 | Tool behavior | new, fmt, test, JSON | existing directory, CRLF, no tests, assertion failure | src/tooling.rs, m5.py | Verified | CLI only |
+| CLI-02 | M5 | Tool behavior | new, fmt, test, JSON | existing directory, CRLF, no tests, assertion failure | src/tooling.rs, m5.py | Verified | CLI only |
 | DOC-01 | M5 | Tool behavior | all README programs | independent stdout expectations | m5.py | Verified | Verified |
+| MODULE-03 | M5 | Source units | multiline calls, typed variables and generic diamond imports | cross-file syntax, qualified bindings, alias and constant collisions | m5.py | Verified | Verified |
+| DIAG-02 | M5 | Tool behavior | JSON primary and related ranges | invalid imported character, duplicate import, path resembling error | m5.py | Verified | CLI only |
+| WIDTH-02 | M5 | Numeric operations | Python model of 88 operations | high shifts, wrapping and signed division | m5.py | Verified | Verified |
 | RELEASE-01 | M6 | Planned | reproducible benchmarks | resource use, compatibility | pending | Planned | Planned |

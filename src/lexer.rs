@@ -4,7 +4,7 @@ use crate::{
     token::{Kind, Token},
 };
 
-fn word(text: &str) -> Kind {
+pub(crate) fn word(text: &str) -> Kind {
     match text {
         "fn" => Kind::Fn,
         "let" => Kind::Let,
@@ -124,7 +124,13 @@ pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
             '{' => Kind::LeftBrace,
             '}' => Kind::RightBrace,
             ';' => Kind::Semicolon,
-            _ => Kind::Invalid,
+            _ => {
+                return Err(Error::at(
+                    Span::new(start, start + size),
+                    "E104",
+                    "unexpected character: use ASCII identifiers and supported operators",
+                ))
+            }
         };
         let span = Span::new(start, start + size);
         if tokens.len() >= 8191 {
@@ -137,6 +143,7 @@ pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
         tokens.push(Token {
             kind,
             text: &tail[..size],
+            symbol: &tail[..size],
             span,
         });
         tail = &tail[size..];
@@ -144,6 +151,7 @@ pub fn lex(mut tail: &str) -> Result<Vec<Token<'_>>> {
     tokens.push(Token {
         kind: Kind::Eof,
         text: "",
+        symbol: "",
         span: Span::new(len, len),
     });
     Ok(tokens)
