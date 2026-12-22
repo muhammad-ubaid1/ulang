@@ -5,6 +5,42 @@ The [installation guide](docs/install.md), [32 lessons and basket project](docs/
 cover the post-M6 language. This update changes documentation, examples
 and verification. Compiler behavior and the source-based release status are unchanged.
 
+## README verification
+
+The [README](README.md) now walks through setup, control flow, data
+structures, error handling and project development. This documentation
+update also records coverage in [the rule table](docs/rules.md). It leaves
+the language, compiler and test suite unchanged.
+
+On Cloud Debian 13 x86-64, all 17 complete README listings passed with
+the release compiler in each of three modes (51 executions, 0 failed,
+0 skipped). The focused check extracted each listing into a scratch file,
+ran `ulang check` and `ulang interpret`, then built and executed it both
+with and without `--release`. It compared status, stdout and stderr against
+independent expectations. The tree printed 10, 5 and 15. The cyclic graph
+printed 0 through 4 once each. All 100 relative links and anchors resolved.
+
+The project walkthrough passed with the generated project and with the
+replacement fee example. Changing the comparison to strict greater-than
+triggered R007 at the boundary. The immutable balance edit produced E107,
+and 21 factorial triggered R001. The eight original examples retain their
+automated M5 checks. The all-listings check was a separate Cloud walkthrough.
+
+After `cargo fmt --all`, both Rust profiles in `sh verify.sh`
+passed 67 tests each with 0 failed and 0 ignored. See the
+[workflow runs](https://github.com/muhammad-ubaid1/ulang/actions)
+for standard and extended checks on pushed revisions. To reproduce
+the standalone demonstration after building the release compiler, run
+
+```sh
+mkdir -p target/readme
+./target/release/ulang build examples/hello.ulg -o target/readme/arithmetic --emit-rust target/readme/arithmetic.rs
+./target/readme/arithmetic
+```
+
+The executable printed `14` and `true` on separate lines. The remaining
+installation check is a manual walkthrough on a fresh Windows machine.
+
 ## Learning materials checked on Cloud Linux
 
 On Debian 13 x86-64, ran `cargo fmt --all` and `sh verify.sh`. The first

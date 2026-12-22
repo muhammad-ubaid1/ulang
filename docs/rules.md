@@ -70,7 +70,7 @@ rejection before execution.
 | LIB-01 | M5 | Standard library | UTF-8 read/write, paths and arguments | missing file, invalid bytes | m5.py | Verified | Verified |
 | LIB-02 | M5 | Standard library | clock, seeded random, sort, search and abs | missing environment variable or element | m5.py | Verified | Verified |
 | CLI-02 | M5 | Tool behavior | new, fmt, test, JSON | existing directory, CRLF, no tests, assertion failure | src/tooling.rs, m5.py | Verified | CLI only |
-| DOC-01 | M5 | Tool behavior | all README programs | independent stdout expectations | m5.py | Verified | Verified |
+| DOC-01 | M5 | Tool behavior | eight original README programs | independent stdout expectations | m5.py | Verified | Verified |
 | MODULE-03 | M5 | Source units | multiline calls, typed variables and generic diamond imports | cross-file syntax, qualified bindings, alias and constant collisions | m5.py | Verified | Verified |
 | DIAG-02 | M5 | Tool behavior | JSON primary and related ranges | invalid imported character, duplicate import, path resembling error | m5.py | Verified | CLI only |
 | WIDTH-02 | M5 | Numeric operations | Python model of 88 operations | high shifts, wrapping and signed division | m5.py | Verified | Verified |
@@ -85,3 +85,4 @@ rejection before execution.
 | DOC-04 | Post-M6 | [Lessons](tutorial.md) | 32 programs, 37 cases | EOF, invalid input, missing file, absent argument | lessons.py | Verified on Linux | Verified on Linux |
 | DOC-05 | Post-M6 | [Book](handbook.md) | 16 named listings with outputs | conversion failure, input endings, exact saved bytes | handbook.py | Verified on Linux | Verified on Linux |
 | DOC-06 | Post-M6 | [Ports](c-tutorial.md) | ten C11 and ULang pairs | empty file, bad data, missing input, range | porting.py | Verified on Linux | Verified on Linux |
+| DOC-07 | Post-M6 | [Expanded README](../README.md#language-tour) | 17 listings including a recursive tree and cyclic graph | ticket balance, immutable assignment, test boundary, overflow | [README walkthrough](../STATUS.md#readme-verification) | Checked on Linux | Both modes on Linux |
